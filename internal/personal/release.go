@@ -26,7 +26,7 @@ const releaseBase = "https://github.com/" + repository + "/releases/"
 const maxMetadata = 4 << 20
 const maxSource = 150_000_000
 
-var versionRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*))?$`)
+var versionRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?)?$`)
 var hashRE = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var commitRE = regexp.MustCompile(`^[a-f0-9]{40}$`)
 
@@ -255,10 +255,15 @@ func newer(a, b string) bool {
 	if x[4] == "" || y[4] == "" {
 		return x[4] == "" && y[4] != ""
 	}
-	if len(x[4]) != len(y[4]) {
-		return len(x[4]) > len(y[4])
+	for i := 4; i <= 5; i++ {
+		if len(x[i]) != len(y[i]) {
+			return len(x[i]) > len(y[i])
+		}
+		if x[i] != y[i] {
+			return x[i] > y[i]
+		}
 	}
-	return x[4] > y[4]
+	return false
 }
 
 func (c *Client) selectRelease(ctx context.Context, s Selection) (release, error) {
