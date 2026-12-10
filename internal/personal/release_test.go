@@ -326,3 +326,17 @@ func TestCancellationAndBounds(t *testing.T) {
 	_, e = c.get(context.Background(), api+"/releases", 4, false)
 	assertCode(t, e, "integrity_error")
 }
+
+func TestMaintenanceCandidateOrder(t *testing.T) {
+	versions := []string{"1.1.0-rc.7", "1.1.0-rc.7.0", "1.1.0-rc.7.1", "1.1.0-rc.7.10", "1.1.0-rc.8", "1.1.0"}
+	for i, v := range versions {
+		if !validVersion(v) {
+			t.Fatalf("Valid candidate rejected: %s", v)
+		}
+		for j, other := range versions {
+			if newer(v, other) != (i > j) {
+				t.Fatalf("Incorrect order: %s, %s", v, other)
+			}
+		}
+	}
+}

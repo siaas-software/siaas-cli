@@ -11,9 +11,9 @@ import (
 
 var ErrInvalidRequest = errors.New("invalid product command or option; see siaas --help")
 
-// The public release convention accepts stable x.y.z and candidate x.y.z-rc.N.
+// The public release convention accepts stable x.y.z and candidate x.y.z-rc.N or x.y.z-rc.N.M.
 // This validates syntax, not whether any release actually exists or is trusted.
-var versionPattern = regexp.MustCompile("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-rc\\.(0|[1-9][0-9]*))?$")
+var versionPattern = regexp.MustCompile("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-rc\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?)?$")
 
 type Request struct {
 	Command string
