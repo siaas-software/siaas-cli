@@ -1,5 +1,7 @@
 # SIAAS CLI
 
+**SIAAS Personal RC7.1 prerelease under review.** Personal RC7.1 installation is on hold. The proposal would allow only a new installation in a separate location with a verified empty profile. Keep RC7 and its data intact. Do not select, link, copy or import an existing profile, reuse an installation folder or open RC7.1 data with RC7. Managed upgrade and rollback are unsupported.
+
 A standalone, local command-line application for managing SIAAS products.
 
 ## 1. Installation
