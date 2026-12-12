@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -82,10 +83,22 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 	if e := privatePath(root); e != nil {
 		return e
 	}
+	isolated := r != nil && r.Version == isolatedVersion
+	var attempt string
+	if isolated {
+		if err := freshTarget(command, r, root); err != nil {
+			return err
+		}
+		var nonce [32]byte
+		rand.Read(nonce[:])
+		attempt = hex.EncodeToString(nonce[:])
+	} else if filepath.Base(root) == isolatedLeaf {
+		return fmt.Errorf("RC7.1 transitions are unavailable")
+	}
 	ownerFile := filepath.Join(root, "cli-owner.json")
 	var owner ownership
 	if b, e := os.ReadFile(ownerFile); e == nil {
-		if len(b) > 65536 || json.Unmarshal(b, &owner) != nil || owner.Schema != 1 || owner.Protocol != "siaas.personal.first-party-m2" || owner.Root != root {
+		if isolated || len(b) > 65536 || json.Unmarshal(b, &owner) != nil || owner.Schema != 1 || owner.Protocol != "siaas.personal.first-party-m2" || owner.Root != root {
 			return fmt.Errorf("unverified installation ownership")
 		}
 	} else if !os.IsNotExist(e) {
@@ -103,11 +116,21 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		if _, e := os.Stat(root); e == nil {
 			return fmt.Errorf("existing root; adoption refused")
 		}
-		if e := os.MkdirAll(root, 0700); e != nil {
+		create := os.MkdirAll
+		if isolated {
+			create = os.Mkdir
+		}
+		if e := create(root, 0700); e != nil {
 			return e
 		}
 		owner = ownership{1, "siaas.personal.first-party-m2", root, r.Channel}
 		b, _ := json.Marshal(owner)
+		if isolated {
+			b, _ = json.Marshal(struct {
+				ownership
+				Attempt string `json:"attempt"`
+			}{owner, attempt})
+		}
 		f, e := os.OpenFile(ownerFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if e != nil {
 			return e
@@ -124,6 +147,12 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		return fmt.Errorf("installation operation locked")
 	}
 	defer os.Remove(lock)
+	if isolated {
+		names, err := os.ReadDir(root)
+		if err != nil || len(names) != 2 || privatePath(root) != nil {
+			return fmt.Errorf("installation changed under lock")
+		}
+	}
 	var current struct {
 		Version string `json:"version"`
 		Folder  string `json:"folder"`
@@ -139,9 +168,15 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		return e
 	}
 	if active {
+		if isolated {
+			return fmt.Errorf("refusing existing registration")
+		}
 		if len(b) > 65536 || json.Unmarshal(b, &current) != nil || current.CLI != 1 || !validVersion(current.Version) {
 			return fmt.Errorf("unverified active installation")
 		}
+	}
+	if current.Version == isolatedVersion {
+		return fmt.Errorf("RC7.1 cannot transition")
 	}
 	if command == "update" && !active {
 		return fmt.Errorf("no managed installation to update")
@@ -247,6 +282,9 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		args = []string{action, "--prepared", stage, "--manifest", filepath.Join(stage, "manifest.json")}
 	}
 	env := []string{"PATH=" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + filepath.Join(root, "build-home"), "SIAAS_INSTALL_DIR=" + root, "NEXT_TELEMETRY_DISABLED=1", "NODE_USE_ENV_PROXY=1", "ELECTRON_CACHE=" + filepath.Join(root, "build-home", "electron-cache"), "ELECTRON_BUILDER_CACHE=" + filepath.Join(root, "build-home", "builder-cache")}
+	if isolated {
+		env = append(env, "SIAAS_RC71_ATTEMPT="+attempt)
+	}
 	// Trusted build needs configured TLS/proxy, never GitHub/release credentials.
 	for _, k := range []string{"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE"} {
 		if v := os.Getenv(k); v != "" {
@@ -326,6 +364,11 @@ func finishOperation(root, command string, report *Report) error {
 	data, err := os.ReadFile(filepath.Join(root, "current.json"))
 	if err != nil || len(data) > 65536 || json.Unmarshal(data, &state) != nil || state.CLI != 1 || state.Version != report.Version || !validVersion(state.Version) {
 		return fmt.Errorf("installed-state receipt verification failed")
+	}
+	if state.Version == isolatedVersion {
+		if e := verifyFresh(root, data); e != nil {
+			return e
+		}
 	}
 	if !safeEntry(state.Folder) || strings.Contains(state.Folder, "/") || !hashRE.MatchString(state.Runtime.Binary) || !strings.HasPrefix(state.Runtime.Node, root+string(os.PathSeparator)) || filepath.Clean(state.Runtime.Node) != state.Runtime.Node {
 		return fmt.Errorf("unsafe installed-state receipt")
@@ -411,6 +454,9 @@ func (c *Client) bootstrap(ctx context.Context, root string, m *manifest) (strin
 	dest := filepath.Join(root, "runtimes", "node-v"+spec.Version+"-linux-x64")
 	node := filepath.Join(dest, "bin", "node")
 	if _, e := os.Stat(dest); e == nil {
+		if m.Version == isolatedVersion {
+			return "", fmt.Errorf("unexpected existing runtime")
+		}
 		return node, nil
 	}
 	data, e := c.nodeBytes(ctx, spec.URL, 150_000_000)
@@ -421,7 +467,14 @@ func (c *Client) bootstrap(ctx context.Context, root string, m *manifest) (strin
 	if hex.EncodeToString(sum[:]) != hash {
 		return "", fail("integrity_error")
 	}
-	if e = os.MkdirAll(filepath.Dir(dest), 0700); e != nil {
+	if m.Version == isolatedVersion {
+		if privatePath(root) != nil {
+			return "", fmt.Errorf("invalid installation ancestor")
+		}
+		if e = os.Mkdir(filepath.Dir(dest), 0700); e != nil {
+			return "", e
+		}
+	} else if e = os.MkdirAll(filepath.Dir(dest), 0700); e != nil {
 		return "", e
 	}
 	stage, e := os.MkdirTemp(filepath.Dir(dest), ".bootstrap-")

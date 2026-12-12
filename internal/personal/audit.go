@@ -154,7 +154,11 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 				return nil, fail("invalid_release")
 			}
 			// Exact marker, no arbitrary command or entry-point field.
-			compatible = string(bytes.TrimSpace(b)) == `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"uninstallPreservesData":true}` && s.Platform == "linux" && s.Arch == "x64"
+			marker := `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"uninstallPreservesData":true}`
+			if version == isolatedVersion {
+				marker = `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"freshOnly":"1.1.0-rc.7.1"}`
+			}
+			compatible = string(bytes.TrimSpace(b)) == marker && s.Platform == "linux" && s.Arch == "x64"
 		}
 	}
 	if selected.Version == "" { // Stable source index: derive canonical target runtime; verify official checksum before provisioning.
