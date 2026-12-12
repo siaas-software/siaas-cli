@@ -220,3 +220,40 @@ func TestInstallCannotBypassUpdateCompatibility(t *testing.T) {
 		t.Fatal("refused install attempted runtime provisioning")
 	}
 }
+
+func TestFreshOnlyRefusesPartialAndPriorRoots(t *testing.T) {
+	for _, cmd := range []string{"install", "update", "uninstall"} {
+		root := filepath.Join(t.TempDir(), isolatedLeaf)
+		if err := os.MkdirAll(filepath.Join(root, "profile"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(root, "profile", "marker")
+		if err := os.WriteFile(path, []byte("existing"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		report := &Report{Version: isolatedVersion, Channel: "candidate", Compatible: true, source: []byte("invalid")}
+		if NewClient().Execute(context.Background(), cmd, report, root, io.Discard) == nil {
+			t.Fatal("unexpected success")
+		}
+		names, _ := os.ReadDir(root)
+		if data, err := os.ReadFile(path); err != nil || string(data) != "existing" || len(names) != 1 {
+			t.Fatal("root mutated")
+		}
+	}
+}
+func TestReleaseRootIsolation(t *testing.T) {
+	candidate, err := ReleaseRoot("candidate", isolatedVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, channel := range []string{"candidate", "stable"} {
+		old, _ := ManagedRoot(channel)
+		if candidate == old || filepath.Base(candidate) != isolatedLeaf {
+			t.Fatal("wrong root")
+		}
+	}
+	t.Setenv("HOME", t.TempDir())
+	if _, err := ReleaseRoot("candidate", isolatedVersion); err == nil {
+		t.Fatal("accepted home override")
+	}
+}
