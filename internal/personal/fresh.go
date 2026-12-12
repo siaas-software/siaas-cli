@@ -14,6 +14,17 @@ const isolatedVersion = "1.1.0-rc.7.1"
 const isolatedLeaf = ".siaas-personal-" + isolatedVersion
 
 func ReleaseRoot(channel, version string) (string, error) {
+	// Uninstall has no version selector. It must not fall through to a
+	// different candidate or report success for a missing legacy installation.
+	if channel == "candidate" && version == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		if _, err := os.Lstat(filepath.Join(home, isolatedLeaf)); !os.IsNotExist(err) {
+			return "", fmt.Errorf("ambiguous candidate uninstall; preserve both installations for manual recovery")
+		}
+	}
 	if version != isolatedVersion {
 		return ManagedRoot(channel)
 	}
