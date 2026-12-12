@@ -136,7 +136,7 @@ func runLifecycle(args []string, stdout, stderr io.Writer, audit func(context.Co
 						if !request.Yes {
 							fail(2, "confirmation_required", "Official source builds run as your user and download dependencies; rerun with --yes after review.")
 						} else {
-							root, e := personal.ManagedRoot(request.Channel)
+							root, e := personal.ReleaseRoot(request.Channel, report.Version)
 							if e == nil {
 								e = execute(context.Background(), request.Command, report, root, io.Discard)
 							}
