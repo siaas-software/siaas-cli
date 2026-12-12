@@ -1,6 +1,8 @@
 # SIAAS CLI
 
-**SIAAS Personal RC7.1 prerelease under review.** Personal RC7.1 installation is on hold. The proposal would allow only a new installation in a separate location with a verified empty profile. Keep RC7 and its data intact. Do not select, link, copy or import an existing profile, reuse an installation folder or open RC7.1 data with RC7. Managed upgrade and rollback are unsupported.
+**SIAAS Personal RC7.1 prerelease under review.** Personal RC7.1 installation is on hold. The RC7.1 source installer under test requires an unused `.siaas-personal-1.1.0-rc.7.1` directory under your home folder. It creates a private profile and checks its ownership on launch. Path overrides, repeat installations and in-place updates are refused. If setup stops, preserve the directory for manual recovery. Standalone native installers remain unqualified. Keep RC7 and its data intact. Do not select, link, copy or import an existing profile, reuse an installation folder or open RC7.1 data with RC7. Managed upgrade and rollback are unsupported. Only a matching CLI build with the fresh-only protocol can attempt this installation on Linux x64. The published CLI instructions below do not apply to RC7.1.
+
+**RC7.1 in revisione. Installazione sospesa.** Il programma di installazione da sorgente in prova per RC7.1 richiede che la cartella `.siaas-personal-1.1.0-rc.7.1` nella home utente sia assente. Crea un profilo privato e ne verifica l’appartenenza a ogni avvio. Rifiuta percorsi personalizzati, reinstallazioni e aggiornamenti sul posto. Se la procedura si interrompe, conserva la cartella per il recupero manuale. I pacchetti nativi autonomi restano da qualificare. Per questa prova serve una CLI compatibile con il protocollo di prima installazione su Linux x64. Non usare la CLI pubblicata per migrare o ripristinare profili. Conserva RC7 e i dati successivi separatamente.
 
 A standalone, local command-line application for managing SIAAS products.
 
