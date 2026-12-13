@@ -25,14 +25,24 @@ func TestFirstPartyRealLifecycle(t *testing.T) {
 	if !filepath.IsAbs(source) {
 		t.Fatal("absolute trusted fixture required")
 	}
-	home := filepath.Join(t.TempDir(), "Home è space")
-	if e := os.MkdirAll(home, 0700); e != nil {
-		t.Fatal(e)
+	// A HOME override is deliberately not a valid removal fixture. Only
+	// use a disposable account and claim a previously absent channel parent.
+	if os.Getenv("SIAAS_M2_DISPOSABLE_ACCOUNT") != "YES" {
+		t.Fatal("real lifecycle requires an isolated disposable account")
 	}
-	t.Setenv("HOME", home)
-	root, e := ManagedRoot("candidate")
+	root, e := ReleaseRoot("candidate", "")
 	if e != nil {
 		t.Fatal(e)
+	}
+	parent := filepath.Dir(root)
+	if privatePath(parent) != nil {
+		t.Fatal("unsafe test path")
+	}
+	if e = os.MkdirAll(filepath.Dir(parent), 0700); e != nil {
+		t.Fatal(e)
+	}
+	if e = os.Mkdir(parent, 0700); e != nil {
+		t.Fatal("requires an unused test account", e)
 	}
 	c := NewClient()
 	// Use the source fixture's pinned runtime, not a workspace-specific

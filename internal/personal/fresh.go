@@ -8,12 +8,61 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"strconv"
+	"strings"
 )
 
 const isolatedVersion = "1.1.0-rc.7.1"
 const isolatedLeaf = ".siaas-personal-" + isolatedVersion
 
+// The shipped Linux binary uses CGO_ENABLED=0. If the UID is missing,
+// os/user.Current (and its LookupId cache) can fall back to USER and HOME.
+// Require one matching local account record before routing a removal.
+func accountMatches(u *user.User, records []byte) bool {
+	matched := false
+	for _, line := range strings.Split(string(records), "\n") {
+		fields := strings.SplitN(strings.TrimSpace(line), ":", 7)
+		if len(fields) < 3 || strings.HasPrefix(fields[0], "#") || fields[2] != u.Uid {
+			continue
+		}
+		if matched || len(fields) != 7 || fields[0] != u.Username || fields[3] != u.Gid || fields[5] != u.HomeDir {
+			return false
+		}
+		matched = true
+	}
+	return matched
+}
+
+func candidateRemovalRoot() (string, error) {
+	u, err := user.Current()
+	if err != nil || os.Getuid() != os.Geteuid() || u.Uid != strconv.Itoa(os.Getuid()) ||
+		u.HomeDir == "" || u.HomeDir == "/" || os.Getenv("HOME") != u.HomeDir ||
+		os.Getenv("SIAAS_INSTALL_DIR") != "" || os.Getenv("SIAAS_DATA_DIR") != "" {
+		return "", fmt.Errorf("unverified account home for candidate uninstall")
+	}
+	records, err := os.ReadFile("/etc/passwd")
+	if err != nil || !accountMatches(u, records) {
+		return "", fmt.Errorf("ambiguous candidate account")
+	}
+	info, err := os.Lstat(u.HomeDir)
+	if err != nil || !info.IsDir() || privatePath(u.HomeDir) != nil {
+		return "", fmt.Errorf("unsafe account home")
+	}
+	// Uninstall has no version selector. Partial roots and dangling links count.
+	if _, err := os.Lstat(filepath.Join(u.HomeDir, isolatedLeaf)); !os.IsNotExist(err) {
+		return "", fmt.Errorf("ambiguous candidate uninstall; preserve both installations for manual recovery")
+	}
+	root := channelRoot(u.HomeDir, "candidate")
+	if err := privatePath(root); err != nil {
+		return "", err
+	}
+	return root, nil
+}
+
 func ReleaseRoot(channel, version string) (string, error) {
+	if channel == "candidate" && version == "" {
+		return candidateRemovalRoot()
+	}
 	if version != isolatedVersion {
 		return ManagedRoot(channel)
 	}
