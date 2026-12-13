@@ -133,6 +133,11 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 			}
 		}
 	}
+	// The exact RC7.1 runtime applies at capability discovery and execution.
+	if version == isolatedVersion && (index.Node != isolatedNode ||
+		(s.Platform == "linux" && s.Arch == "x64" && selected.Runtime.SHA256 != isolatedSHA256)) {
+		return nil, fail("invalid_release")
+	}
 	data, err = load(source.Name, maxSource)
 	if err != nil {
 		return nil, err
