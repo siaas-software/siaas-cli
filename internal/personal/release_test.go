@@ -340,3 +340,51 @@ func TestMaintenanceCandidateOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestFreshRuntimeAdmission(t *testing.T) {
+	for _, tc := range []struct {
+		name, node, digest string
+		valid              bool
+	}{
+		{"exact", "24.24.0", isolatedSHA256, true},
+		{"superseded", "24.22.0", isolatedSHA256, false},
+		{"unreviewed", "24.24.1", isolatedSHA256, false},
+		{"wrong archive", "24.24.0", strings.Repeat("a", 64), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, content, releases := fixtures(t, isolatedVersion)
+			r := &releases[0]
+			prefix := "SIAAS-Personal-" + isolatedVersion
+			archive := sourceZip(t, strings.Repeat("a", 40), isolatedVersion, map[string]string{
+				"runtime.json":                     `{"nodeVersion":"` + tc.node + `"}`,
+				"scripts/lib/cli-first-party.json": `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"freshOnly":"1.1.0-rc.7.1"}`,
+			})
+			replaceAsset(content, r, prefix+"-source.zip", archive)
+			replaceAsset(content, r, prefix+"-install.json", encoded(sourceIndex{1, isolatedVersion, tc.node}))
+			var manifests map[string]manifest
+			if err := json.Unmarshal(content[releaseBase+"download/"+r.Tag+"/rc-manifests.json"], &manifests); err != nil {
+				t.Fatal(err)
+			}
+			for key, m := range manifests {
+				m.Size = int64(len(archive))
+				m.SHA256 = fmt.Sprintf("%x", sha256.Sum256(archive))
+				m.Runtime.Name = strings.ReplaceAll(m.Runtime.Name, m.Runtime.Version, tc.node)
+				m.Runtime.URL = strings.ReplaceAll(m.Runtime.URL, m.Runtime.Version, tc.node)
+				m.Runtime.Version = tc.node
+				if key == "linux-x64" {
+					m.Runtime.SHA256 = tc.digest
+				}
+				manifests[key] = m
+			}
+			replaceAsset(content, r, "rc-manifests.json", encoded(manifests))
+			report, err := c.Audit(context.Background(), Selection{isolatedVersion, "candidate", "linux", "x64"})
+			if !tc.valid {
+				assertCode(t, err, "invalid_release")
+				return
+			}
+			if err != nil || !report.Compatible || report.RuntimeVersion != tc.node || report.RuntimeProvisioned {
+				t.Fatalf("runtime admission: %+v %v", report, err)
+			}
+		})
+	}
+}

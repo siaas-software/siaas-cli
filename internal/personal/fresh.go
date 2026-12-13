@@ -13,6 +13,9 @@ import (
 )
 
 const isolatedVersion = "1.1.0-rc.7.1"
+const isolatedNode = "24.24.0"
+const isolatedArchive = "node-v" + isolatedNode + "-linux-x64.tar.gz"
+const isolatedSHA256 = "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937"
 const isolatedLeaf = ".siaas-personal-" + isolatedVersion
 
 // The shipped Linux binary uses CGO_ENABLED=0. If the UID is missing,
@@ -78,10 +81,10 @@ func freshTarget(command string, r *Report, root string) error {
 	spec := r.runtimeSpec
 	digest := sha256.Sum256(r.source)
 	if command != "install" || err != nil || expected != root || spec.Version != isolatedVersion ||
-		!r.SourceVerified || spec.Runtime.Version != "24.22.0" || spec.Platform != "linux" || spec.Arch != "x64" ||
+		!r.SourceVerified || spec.Runtime.Version != isolatedNode || spec.Platform != "linux" || spec.Arch != "x64" ||
 		spec.SHA256 != hex.EncodeToString(digest[:]) || spec.Size != int64(len(r.source)) ||
-		spec.Runtime.Name != "node-v24.22.0-linux-x64.tar.gz" || spec.Runtime.URL != "https://nodejs.org/dist/v24.22.0/node-v24.22.0-linux-x64.tar.gz" ||
-		!hashRE.MatchString(spec.Runtime.SHA256) {
+		spec.Runtime.Name != isolatedArchive || spec.Runtime.URL != "https://nodejs.org/dist/v"+isolatedNode+"/"+isolatedArchive ||
+		spec.Runtime.SHA256 != isolatedSHA256 {
 		return fmt.Errorf("fresh RC7.1 only; reviewed migration compatibility is required")
 	}
 	if _, err := os.Lstat(root); !os.IsNotExist(err) {
