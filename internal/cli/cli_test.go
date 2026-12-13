@@ -151,7 +151,8 @@ func TestReadOnlyErrorRedaction(t *testing.T) {
 }
 
 func TestFirstPartyExecutionRouting(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	// This positive routing test uses only a recorder. A redirected HOME
+	// is a refusal case, covered by TestRedirectedRemoval.
 	for _, tc := range []struct {
 		args       []string
 		compatible bool

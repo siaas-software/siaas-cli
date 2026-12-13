@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"os/user"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -27,8 +28,10 @@ func TestUninstallDoesNotAdoptUnknownRoot(t *testing.T) {
 	root := t.TempDir()
 	p := filepath.Join(root, "unrelated")
 	os.WriteFile(p, []byte("preserve"), 0600)
-	if NewClient().Execute(context.Background(), "uninstall", nil, root, io.Discard) == nil {
-		t.Fatal("adopted unknown root")
+	for _, report := range []*Report{nil, {Channel: "stable"}} {
+		if NewClient().Execute(context.Background(), "uninstall", report, root, io.Discard) == nil {
+			t.Fatal("adopted unknown root")
+		}
 	}
 	b, e := os.ReadFile(p)
 	if e != nil || string(b) != "preserve" {
@@ -54,12 +57,16 @@ func TestBoundedDiagnostics(t *testing.T) {
 
 func TestUninstallDoesNotCompareAnAbsentReleaseVersion(t *testing.T) {
 	root := t.TempDir()
-	owner, _ := json.Marshal(ownership{1, "siaas.personal.first-party-m2", root, "candidate"})
-	os.WriteFile(filepath.Join(root, "cli-owner.json"), owner, 0600)
-	os.WriteFile(filepath.Join(root, "current.json"), []byte(`{"version":"1.1.1-rc.2","folder":"1.1.1-rc.2-1","cliManaged":1,"runtime":{"node":"/outside"}}`), 0600)
-	// A malformed installed runtime must return an error, never panic in semver.
-	if e := NewClient().Execute(context.Background(), "uninstall", &Report{Channel: "candidate"}, root, io.Discard); e == nil {
-		t.Fatal("invalid runtime accepted")
+	// The stable fixture reaches runtime validation even when a temporary
+	// candidate path is refused earlier by the account guard.
+	for _, channel := range []string{"candidate", "stable"} {
+		owner, _ := json.Marshal(ownership{1, "siaas.personal.first-party-m2", root, channel})
+		os.WriteFile(filepath.Join(root, "cli-owner.json"), owner, 0600)
+		os.WriteFile(filepath.Join(root, "current.json"), []byte(`{"version":"1.1.1-rc.2","folder":"1.1.1-rc.2-1","cliManaged":1,"runtime":{"node":"/outside"}}`), 0600)
+		// A malformed installed runtime must return an error, never panic in semver.
+		if e := NewClient().Execute(context.Background(), "uninstall", &Report{Channel: channel}, root, io.Discard); e == nil {
+			t.Fatal("invalid runtime accepted")
+		}
 	}
 }
 
@@ -255,5 +262,33 @@ func TestReleaseRootIsolation(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	if _, err := ReleaseRoot("candidate", isolatedVersion); err == nil {
 		t.Fatal("accepted home override")
+	}
+}
+
+func TestRemovalAccountRequiresUniqueRecord(t *testing.T) {
+	u := &user.User{Uid: "1000", Gid: "100", Username: "test", HomeDir: "/home/test"}
+	line := "test:x:1000:100:Test:/home/test:/bin/sh\n"
+	if !accountMatches(u, []byte("# comment\nother:x:20:20::/other:/bin/sh\n"+line)) {
+		t.Fatal("valid record rejected")
+	}
+	for _, value := range []string{"", line + line, "test:x:1000:100", "test:x:1000:100::/other:/bin/sh", "other:x:1000:100::/home/test:/bin/sh"} {
+		if accountMatches(u, []byte(value)) {
+			t.Fatal("accepted uncertain identity")
+		}
+	}
+}
+
+func TestRemovalRechecksAtExecution(t *testing.T) {
+	// Simulate HOME changing after selection. No caller-supplied root may
+	// bypass the check, even on the absent-root receipt path.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	root := channelRoot(home, "candidate")
+	report := &Report{Channel: "candidate", Operation: &OperationReceipt{Status: "completed"}, RuntimeProvisioned: true}
+	if err := NewClient().Execute(context.Background(), "uninstall", report, root, io.Discard); err == nil || report.Operation != nil || report.RuntimeProvisioned {
+		t.Fatal("stale removal receipt")
+	}
+	if _, err := os.Lstat(root); !os.IsNotExist(err) {
+		t.Fatal("unexpected legacy directory")
 	}
 }
