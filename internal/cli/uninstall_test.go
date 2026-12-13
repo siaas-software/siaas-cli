@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -33,5 +35,26 @@ func TestAmbiguousCandidateUninstall(t *testing.T) {
 	})
 	if code == 0 {
 		t.Fatal("uninstall must fail closed")
+	}
+}
+
+func TestRedirectedRemoval(t *testing.T) {
+	args := []string{"uninstall", "personal", "--rc", "--yes", "--json"}
+	home := t.TempDir()
+	for _, value := range []string{home, filepath.Join(home, "absent"), "", home + "/.", "relative"} {
+		t.Setenv("HOME", value)
+		var out bytes.Buffer
+		code := runLifecycle(args, &out, io.Discard, nil, func(_ context.Context, _ string, _ *personal.Report, root string, _ io.Writer) error {
+			t.Fatalf("redirected uninstall reached %q", root)
+			return nil
+		})
+		var result Result
+		if code != 5 || json.Unmarshal(out.Bytes(), &result) != nil || result.OK || result.Error == nil || result.Error.Code != "lifecycle_failed" ||
+			result.Personal == nil || result.Personal.Operation != nil || result.Personal.RuntimeProvisioned {
+			t.Fatalf("unsafe result for HOME %q: %s", value, out.String())
+		}
+	}
+	if files, err := os.ReadDir(home); err != nil || len(files) != 0 {
+		t.Fatal("redirected home modified")
 	}
 }

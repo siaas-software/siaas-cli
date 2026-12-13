@@ -63,7 +63,22 @@ func ManagedRoot(channel string) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	return filepath.Join(h, ".local", "share", "siaas-cli", "personal", channel), nil
+	return channelRoot(h, channel), nil
+}
+func channelRoot(home, channel string) string {
+	return filepath.Join(home, ".local", "share", "siaas-cli", "personal", channel)
+}
+func checkRemovalRoot(root string, r *Report) error {
+	if r == nil || (r.Channel != "candidate" && r.Channel != "stable") {
+		return fmt.Errorf("missing removal context")
+	}
+	if r.Channel == "candidate" {
+		expected, err := candidateRemovalRoot()
+		if err != nil || expected != root {
+			return fmt.Errorf("candidate uninstall target cannot be verified")
+		}
+	}
+	return nil
 }
 func (c *Client) Execute(ctx context.Context, command string, r *Report, root string, logs io.Writer) error {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
@@ -79,6 +94,11 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 	if r != nil {
 		r.Operation = nil
 		r.RuntimeProvisioned = false
+	}
+	if command == "uninstall" {
+		if err := checkRemovalRoot(root, r); err != nil {
+			return err
+		}
 	}
 	if e := privatePath(root); e != nil {
 		return e
@@ -106,7 +126,7 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 	} else {
 		if command == "uninstall" {
 			if _, e := os.Stat(root); os.IsNotExist(e) {
-				return finishOperation(root, command, r)
+				return finishRemoval(root, r)
 			}
 			return fmt.Errorf("unmanaged installation; adoption refused")
 		}
@@ -182,7 +202,7 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		return fmt.Errorf("no managed installation to update")
 	}
 	if command == "uninstall" && !active {
-		return finishOperation(root, command, r)
+		return finishRemoval(root, r)
 	}
 	if r != nil && owner.Channel != r.Channel {
 		return fmt.Errorf("channel switch refused")
@@ -291,6 +311,13 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 			env = append(env, k+"="+v)
 		}
 	}
+	// The account or isolated installation may have changed while reading
+	// the legacy registration and verifying its runtime under the operation lock.
+	if command == "uninstall" {
+		if err := checkRemovalRoot(root, r); err != nil {
+			return err
+		}
+	}
 	if e = os.MkdirAll(filepath.Join(root, "build-home"), 0700); e != nil {
 		return e
 	}
@@ -319,7 +346,7 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		}
 	}
 	if command == "uninstall" {
-		return finishOperation(root, command, r)
+		return finishRemoval(root, r)
 	}
 	b, e = os.ReadFile(filepath.Join(root, "current.json"))
 	if e != nil {
@@ -329,6 +356,15 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		return fmt.Errorf("activation verification failed")
 	}
 	return finishOperation(root, command, r)
+}
+
+// The missing and inactive legacy paths also issue receipts. Revalidate
+// the account and isolated root before reporting any completed removal.
+func finishRemoval(root string, r *Report) error {
+	if err := checkRemovalRoot(root, r); err != nil {
+		return err
+	}
+	return finishOperation(root, "uninstall", r)
 }
 
 // finishOperation records a local receipt only when disk metadata matches the
