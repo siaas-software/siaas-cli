@@ -55,7 +55,7 @@ try {
     Set-Acl -LiteralPath $stage -AclObject $acl
     $repository = Join-Path $stage 'repository'
     [void][IO.Directory]::CreateDirectory($repository)
-    foreach ($path in @('.go-version','go.mod','install.sh','install.ps1','cmd','internal','tools','tests')) {
+    foreach ($path in @('.go-version','go.mod','LICENSE','license.go','README.md','install.sh','install.ps1','cmd','internal','tools','tests')) {
         Copy-Item -LiteralPath (Join-Path $PWD $path) -Destination $repository -Recurse
     }
     $testBinary = Join-Path $stage 'acceptance.test.exe'
