@@ -84,7 +84,33 @@ func ReleaseRoot(channel, version string) (string, error) {
 	return filepath.Join(u.HomeDir, isolatedLeaf), nil
 }
 
+// Read the fixed OS identity without executing or sourcing it.
+func ubuntu2204(text string) bool {
+	values := map[string][]string{"ID": nil, "VERSION_ID": nil}
+	for _, line := range strings.Split(text, "\n") {
+		key, value, ok := strings.Cut(line, "=")
+		if _, wanted := values[key]; ok && wanted {
+			values[key] = append(values[key], value)
+		}
+	}
+	id, version := values["ID"], values["VERSION_ID"]
+	return len(id) == 1 && len(version) == 1 &&
+		(id[0] == "ubuntu" || id[0] == "\"ubuntu\"") &&
+		(version[0] == "22.04" || version[0] == "\"22.04\"")
+}
+
+func requireRC71LinuxDesktop() error {
+	raw, err := os.ReadFile("/etc/os-release")
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" || err != nil || !ubuntu2204(string(raw)) {
+		return fmt.Errorf("RC7.1 Linux desktop requires Ubuntu 22.04 x64 with a working Chromium sandbox")
+	}
+	return nil
+}
+
 func freshTarget(command string, r *Report, root string) error {
+	if err := requireRC71LinuxDesktop(); err != nil {
+		return err
+	}
 	expected, err := ReleaseRoot(r.Channel, r.Version)
 	spec := r.runtimeSpec
 	digest := sha256.Sum256(r.source)
