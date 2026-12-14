@@ -1,8 +1,8 @@
 # CLI bootstrap release contract v1
 
-This contract describes **CLI releases**, not product releases. No releases exist
-at M1 validation time; remote installation was not tested or claimed. Local fixture
-builds exercise this format without GitHub, credentials or external services.
+This contract describes **CLI releases**. Local fixture builds exercise this
+format without GitHub, credentials or external services. For historical release
+inventories, see the [release records](releases/).
 
 ## Assets and trust
 
@@ -10,9 +10,8 @@ For CLI version `X.Y.Z`, a future stable release in
 `siaas-software/siaas-cli` must use tag `vX.Y.Z`. Bootstrap first reads the fixed
 repository's `releases/latest/download/cli-release-v1.txt`. It derives the selected
 artifact's `releases/download/vX.Y.Z/<canonical-filename>` path from validated
-fields, never from an arbitrary URL in metadata. These are **prospective routing
-rules**, not assertions that any version is currently downloadable. The repository
-was verified public on 2026-11-07; no release assets exist yet. Publication must use
+fields, never from an arbitrary URL in metadata. Verify availability separately
+for each release. Publication must use
 a public, non-draft stable release, designated latest, with all referenced assets
 uploaded before publication. The scripts send no GitHub credentials. Actual
 anonymous asset accessibility still needs a post-publication smoke test.
@@ -47,17 +46,26 @@ the next URI is checked; userinfo, backslashes, fragments, control characters an
 other destinations are refused. Certificate validation stays enabled. Bash
 disables curl configuration files and never enables automatic redirect following.
 
-`tools/prepare-release.sh` assembles a fresh local candidate, adding `install.sh`,
-`install.ps1`, `RELEASE_NOTES.md` and `GO-LICENSE.txt` to the six raw binaries and
-two metadata files. `SHA256SUMS` covers all eleven other assets, including the
-manifest; the manifest contains only the six binary rows. The supplemental hashes
-do not change the bootstrap v1 format. A failed assembly never renames its staging
-directory to the destination. The developer helper requires GNU `sha256sum` and
-`mv`; this is not an end-user runtime requirement.
+### License delivery for future builds
+
+The builder copies the original CLI [MIT license](../LICENSE), the separate
+[Go notice](../internal/cli/NOTICE.txt) as `GO-LICENSE.txt` and `README.md`.
+It checks both embedded texts in every binary and hashes the executables and
+these three files. Users receiving just the binary can read both texts in help.
+JSON help keeps the Go notice in `runtimeNotice` and the CLI license in `message`.
+Third-party material remains under its existing terms.
+
+`tools/prepare-release.sh` adds `install.sh`, `install.ps1` and `RELEASE_NOTES.md`.
+The scripts carry the full MIT text so they can be downloaded separately.
+The complete local candidate has 14 files. Verify all 13 entries in `SHA256SUMS`,
+including the manifest, exactly once. The v1 manifest still has six binary rows.
+Retain the historical inventories of published versions. Assign a fresh version
+and supply matching notes before a future release. Failed assembly leaves the
+destination unpublished. The developer helper uses Bash and GNU utilities.
 
 ## Local fixture path
 
-`go run ./tools/build` writes the actual manifest, checksums and host binary to
+`go run ./tools/build` writes the manifest, checksums, license files, README and host binary to
 `dist/`. `install.sh --from-dir <dir>` / `install.ps1 -FromDir <dir>` replace only
 the transport with local file copies. Parsing, selected target, size/hash checks,
 staging, locking, backup and replacement stay on the production code path. This is

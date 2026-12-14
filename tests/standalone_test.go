@@ -80,10 +80,61 @@ func TestNativePlatformAndReleaseContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(sums) != fmt.Sprintf("%x  %s\n", sha256.Sum256(data), name) {
+	expectedSums := fmt.Sprintf("%x  %s\n", sha256.Sum256(data), name)
+	for _, file := range []struct{ name, source string }{
+		{"LICENSE", "LICENSE"},
+		{"GO-LICENSE.txt", "internal/cli/NOTICE.txt"},
+		{"README.md", "README.md"},
+	} {
+		want := readText(t, filepath.Join(root, file.source))
+		if got := readText(t, filepath.Join(filepath.Dir(binary), file.name)); got != want {
+			t.Fatalf("release asset differs from %s", file.source)
+		}
+		expectedSums += fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(want)), file.name)
+	}
+	if string(sums) != expectedSums {
 		t.Fatal("checksum list mismatch")
 	}
 	t.Logf("Verified native release: %s; bytes=%d; SHA256=%x", name, len(data), sha256.Sum256(data))
+}
+
+func readText(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil || len(b) == 0 {
+		t.Fatalf("empty or unreadable %s: %v", path, err)
+	}
+	return string(b)
+}
+
+func TestLicenseDelivery(t *testing.T) {
+	mit := readText(t, filepath.Join(root, "LICENSE"))
+	goNotice := readText(t, filepath.Join(runtime.GOROOT(), "LICENSE"))
+	if fmt.Sprintf("%x", sha256.Sum256([]byte(mit))) != "5258a7fc8297d6e728c4649e8e20679ceea811326633a03c8b098a25e8459d4e" {
+		t.Fatal("review changes to the approved CLI license and attribution")
+	}
+	if readText(t, filepath.Join(root, "internal/cli/NOTICE.txt")) != goNotice {
+		t.Fatal("Go notice differs from pinned toolchain")
+	}
+	for _, script := range []string{"install.sh", "install.ps1"} {
+		var footer strings.Builder
+		for _, line := range strings.Split(strings.TrimSuffix(mit, "\n"), "\n") {
+			footer.WriteString(strings.TrimSuffix("# "+line, " ") + "\n")
+		}
+		if !strings.HasSuffix(readText(t, filepath.Join(root, script)), footer.String()) {
+			t.Fatalf("%s lacks the complete MIT text", script)
+		}
+	}
+	out, err := exec.Command(binary, "--help").Output()
+	if err != nil || !strings.Contains(string(out), mit) || !strings.Contains(string(out), goNotice) {
+		t.Fatalf("missing license in plain help: %v", err)
+	}
+	out, err = exec.Command(binary, "help", "--json").Output()
+	var result struct{ Message, RuntimeNotice string }
+	if err != nil || json.Unmarshal(out, &result) != nil ||
+		!strings.Contains(result.Message, mit) || result.RuntimeNotice != goNotice {
+		t.Fatalf("missing or mixed license in JSON help: %v", err)
+	}
 }
 
 func TestStandaloneWithoutRuntime(t *testing.T) {
