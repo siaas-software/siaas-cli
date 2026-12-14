@@ -14,6 +14,18 @@ Se l’installazione si interrompe, conserva la cartella intera, i dati di regis
 
 A standalone, local command-line application for managing SIAAS products.
 
+## License
+
+Copyright (c) 2026 Davide Abbatiello. The [MIT License](LICENSE) covers the
+original SIAAS CLI source, scripts, documentation and corresponding portions of
+the binaries. Go and other third-party material retain their own licenses and
+notices, including the [Go runtime notice](internal/cli/NOTICE.txt).
+
+Builds from this revision include both texts in `siaas --help` and
+`siaas help --json`. The two bootstrap scripts carry the MIT text as comments.
+Keep the applicable notices with redistributed copies. The published v0.2.1
+assets and their checksums remain unchanged.
+
 ## 1. Installation
 
 No administrator privileges or Node.js, npm, Electron, Docker, Ollama or Go installation is required to run the CLI.
@@ -238,8 +250,10 @@ go run ./tools/build -targets linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,
 The build tool pins the compiler, disables cgo, automatic toolchain downloads and
 module network access, and uses `-trimpath -buildvcs=false -ldflags="-s -w
 -buildid="`. The version comes from `internal/cli/cli.go`; change it intentionally
-before preparing a new release. Each requested target yields a raw executable,
-`cli-release-v1.txt` with version/target/name/SHA-256/size records, and `SHA256SUMS`.
+before preparing a new release. Each requested target yields a raw executable.
+The build also writes `cli-release-v1.txt` with version/target/name/SHA-256/size
+records and `SHA256SUMS` covering the binaries, `LICENSE`, `GO-LICENSE.txt` and
+`README.md`.
 There are no archives to unpack during bootstrap. Build only prepares local
 artifacts; it does not sign, upload or publish them. `dist/` is ignored by Git.
 
@@ -358,12 +372,15 @@ For a complete **local unsigned candidate** on a Linux development host with GNU
 utilities and the pinned Go compiler, use a fresh output directory:
 
 ```sh
-bash tools/prepare-release.sh dist/v0.2.1
+bash tools/prepare-release.sh dist/local-candidate
 ```
 
 This assembles all six target binaries, `SHA256SUMS`, `cli-release-v1.txt`, both
-bootstrap scripts, `RELEASE_NOTES.md` and `GO-LICENSE.txt`. It performs no upload,
-tagging or publication. All six targets now have native offline acceptance. The
+bootstrap scripts, `RELEASE_NOTES.md`, `LICENSE`, `GO-LICENSE.txt` and `README.md`.
+The 13 checksums cover every other file in the 14-file directory. Use a new
+version and matching release notes before any future publication. The local
+fixture still uses 0.2.1. Historical native acceptance applies only to the
+tested revisions. The
 [security review](docs/security-review.md) records fixes, trust assumptions and
 remaining historical release gates. The current [public-security review](docs/public-release-security-review.md)
 records the historical unsigned distribution decision. The v0.2.1 publication evidence above supersedes its pre-publication status. See the [post-publication smoke and incident procedure](docs/post-publication-smoke-test.md).

@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"github.com/siaas-software/siaas-cli"
 	"github.com/siaas-software/siaas-cli/internal/personal"
 	"github.com/siaas-software/siaas-cli/internal/productcommand"
 	"io"
@@ -93,7 +94,9 @@ func runLifecycle(args []string, stdout, stderr io.Writer, audit func(context.Co
 	if duplicateJSON {
 		fail(2, "invalid_usage", "Use --json only once. Run siaas --help.")
 	} else if len(rest) == 0 || len(rest) == 1 && (rest[0] == "--help" || rest[0] == "help") {
-		r.Command, r.Message, r.RuntimeNotice = "help", help, runtimeNotice
+		r.Command = "help"
+		r.Message = help + "\nOriginal SIAAS CLI work only:\n" + siaascli.License
+		r.RuntimeNotice = runtimeNotice
 	} else if len(rest) == 1 && rest[0] == "--version" {
 		r.Command, r.Message = "version", "siaas "+Version
 	} else {

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"flag"
@@ -50,6 +51,19 @@ func build() error {
 	}
 	manifest := "siaas-cli-release-v1 " + cli.Version + "\n"
 	checksums := ""
+	// Bootstrap downloads only a raw binary. Check the two embedded texts
+	// against the corresponding distribution files on every target.
+	mit, err := os.ReadFile("LICENSE")
+	if err != nil {
+		return err
+	}
+	notice, err := os.ReadFile("internal/cli/NOTICE.txt")
+	if err != nil {
+		return err
+	}
+	if len(bytes.TrimSpace(mit)) == 0 || len(bytes.TrimSpace(notice)) == 0 {
+		return fmt.Errorf("empty license text")
+	}
 	for _, target := range list {
 		parts := strings.Split(target, "/")
 		name := "siaas-cli_" + cli.Version + "_" + parts[0] + "_" + parts[1]
@@ -77,11 +91,27 @@ func build() error {
 		if err != nil {
 			return err
 		}
+		if !bytes.Contains(data, mit) || !bytes.Contains(data, notice) {
+			return fmt.Errorf("missing embedded license in %s", name)
+		}
 		digest := sha256.Sum256(data)
 		sum := hex.EncodeToString(digest[:])
 		manifest += fmt.Sprintf("%s %s %s %s %d\n", parts[0], parts[1], name, sum, len(data))
 		checksums += sum + "  " + name + "\n"
 		fmt.Printf("Built %s (%d bytes)\n", name, len(data))
+	}
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		return err
+	}
+	for _, file := range []struct {
+		name string
+		data []byte
+	}{{"LICENSE", mit}, {"GO-LICENSE.txt", notice}, {"README.md", readme}} {
+		if err := os.WriteFile(filepath.Join(*out, file.name), file.data, 0644); err != nil {
+			return err
+		}
+		checksums += fmt.Sprintf("%x  %s\n", sha256.Sum256(file.data), file.name)
 	}
 	if err := os.WriteFile(filepath.Join(*out, "SHA256SUMS"), []byte(checksums), 0644); err != nil {
 		return err
