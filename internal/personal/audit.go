@@ -46,6 +46,10 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	version := r.Tag[1:]
+	if version == isolatedVersion && (s.Arch != "x64" || (s.Platform != "linux" && s.Platform != "win32")) {
+		return nil, fail("unsupported_platform")
+	}
 	commit, err := c.commit(ctx, r.Tag)
 	if err != nil {
 		return nil, err
@@ -85,7 +89,6 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 		}
 		return c.bytes(ctx, a, limit)
 	}
-	version := r.Tag[1:]
 	prefix := "SIAAS-Personal-" + version
 	data, err := load(prefix+"-install.json", 65536)
 	if err != nil {
@@ -112,11 +115,15 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 		if err := decode(data, &manifests, true); err != nil {
 			return nil, err
 		}
-		if len(manifests) != 6 {
+		platforms, arches := []string{"linux", "win32", "darwin"}, []string{"x64", "arm64"}
+		if version == isolatedVersion {
+			platforms, arches = []string{"linux", "win32"}, []string{"x64"}
+		}
+		if len(manifests) != len(platforms)*len(arches) {
 			return nil, fail("invalid_release")
 		}
-		for _, platform := range []string{"linux", "win32", "darwin"} {
-			for _, arch := range []string{"x64", "arm64"} {
+		for _, platform := range platforms {
+			for _, arch := range arches {
 				m, ok := manifests[platform+"-"+arch]
 				if platform == s.Platform && arch == s.Arch {
 					selected = m
@@ -130,12 +137,20 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 				if !ok || m.Schema != 1 || m.Version != version || m.Platform != platform || m.Arch != arch || m.Name != source.Name || m.Size != source.Size || "sha256:"+m.SHA256 != source.Digest || m.URL != source.URL || m.Runtime.Version != index.Node || m.Runtime.Name != nodeName || m.Runtime.URL != "https://nodejs.org/dist/v"+index.Node+"/"+nodeName || !hashRE.MatchString(m.Runtime.SHA256) {
 					return nil, fail("invalid_release")
 				}
+				if version == isolatedVersion {
+					want := isolatedSHA256
+					if platform == "win32" {
+						want = isolatedWindowsSHA256
+					}
+					if m.Runtime.SHA256 != want {
+						return nil, fail("invalid_release")
+					}
+				}
 			}
 		}
 	}
 	// The exact RC7.1 runtime applies at capability discovery and execution.
-	if version == isolatedVersion && (index.Node != isolatedNode ||
-		(s.Platform == "linux" && s.Arch == "x64" && selected.Runtime.SHA256 != isolatedSHA256)) {
+	if version == isolatedVersion && (index.Node != isolatedNode || selected.Version != version) {
 		return nil, fail("invalid_release")
 	}
 	data, err = load(source.Name, maxSource)
