@@ -16,6 +16,9 @@ const isolatedVersion = "1.1.0-rc.7.1"
 const isolatedNode = "24.24.0"
 const isolatedArchive = "node-v" + isolatedNode + "-linux-x64.tar.gz"
 const isolatedSHA256 = "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937"
+
+// Read-only manifest verification. Windows has no CLI lifecycle adapter.
+const isolatedWindowsSHA256 = "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
 const isolatedLeaf = ".siaas-personal-" + isolatedVersion
 
 // The shipped Linux binary uses CGO_ENABLED=0. If the UID is missing,

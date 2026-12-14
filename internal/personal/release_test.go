@@ -366,6 +366,11 @@ func TestFreshRuntimeAdmission(t *testing.T) {
 				t.Fatal(err)
 			}
 			for key, m := range manifests {
+				if key != "linux-x64" && key != "win32-x64" {
+					delete(manifests, key)
+					continue
+				}
+				m.Runtime.SHA256 = isolatedWindowsSHA256
 				m.Size = int64(len(archive))
 				m.SHA256 = fmt.Sprintf("%x", sha256.Sum256(archive))
 				m.Runtime.Name = strings.ReplaceAll(m.Runtime.Name, m.Runtime.Version, tc.node)
@@ -385,6 +390,29 @@ func TestFreshRuntimeAdmission(t *testing.T) {
 			if err != nil || !report.Compatible || report.RuntimeVersion != tc.node || report.RuntimeProvisioned {
 				t.Fatalf("runtime admission: %+v %v", report, err)
 			}
+			win, err := c.Audit(context.Background(), Selection{isolatedVersion, "candidate", "win32", "x64"})
+			if err != nil || win.Compatible || win.RuntimeProvisioned || win.Blocker != "unsupported_capability" {
+				t.Fatalf("expected read-only Windows audit: %+v %v", win, err)
+			}
+			for _, target := range []Selection{{isolatedVersion, "candidate", "linux", "arm64"}, {isolatedVersion, "candidate", "darwin", "x64"}, {isolatedVersion, "candidate", "win32", "arm64"}, {isolatedVersion, "candidate", "darwin", "arm64"}} {
+				_, err := c.Audit(context.Background(), target)
+				assertCode(t, err, "unsupported_platform")
+			}
+			for _, bad := range []map[string]manifest{
+				{"linux-x64": manifests["linux-x64"]},
+				{"linux-x64": manifests["linux-x64"], "win32-x64": manifests["win32-x64"], "darwin-x64": manifests["linux-x64"]},
+				{"linux-x64": manifests["linux-x64"], "win32-x64": manifests["linux-x64"]},
+			} {
+				replaceAsset(content, r, "rc-manifests.json", encoded(bad))
+				_, err := c.Audit(context.Background(), Selection{isolatedVersion, "candidate", "linux", "x64"})
+				assertCode(t, err, "invalid_release")
+			}
+			wm := manifests["win32-x64"]
+			wm.Runtime.SHA256 = isolatedSHA256
+			manifests["win32-x64"] = wm
+			replaceAsset(content, r, "rc-manifests.json", encoded(manifests))
+			_, err = c.Audit(context.Background(), Selection{isolatedVersion, "candidate", "linux", "x64"})
+			assertCode(t, err, "invalid_release")
 		})
 	}
 }
