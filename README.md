@@ -1,12 +1,12 @@
 # SIAAS CLI
 
-**RC7.1 prerelease · installation on hold.** Only fresh, managed installations from the official source ZIP are in scope. PowerShell, Bash and a compatible CLI (Linux x64 only) each require platform qualification. No platform is approved yet. Standalone NSIS, DMG, macOS binary ZIP, AppImage and Debian packages are deferred.
+**RC7.1 prerelease · installation on hold.** No platform is approved. Only fresh managed installations from the official source ZIP are planned on Windows x64 (PowerShell) and Linux x64 (Bash). The compatible CLI is limited to fresh installation on Linux x64. macOS, Arm64 and standalone packages are excluded. CLI 0.2.2 is an unpublished candidate. Published CLI 0.2.1 cannot select this version of Personal.
 
 The installer needs the path `.siaas-personal-1.1.0-rc.7.1` in your home folder to be absent. It creates a separate profile and verifies ownership at launch. Keep RC7 and its data separate. Never reuse, copy, link or import another profile. Path overrides, reinstall, migration, in-place update and shared-profile rollback are unsupported. Never open RC7.1 data with RC7.
 
 If setup stops, preserve the entire directory, registration, logs and locks. Do not retry or use a channel uninstall command. It may target a previous installation. Close all instances and verify a separate cold backup before requesting manual recovery. Back up linked folders separately. Restore RC7 only from its own verified backup to a separate location. Keep all newer data. Instructions for published versions do not apply to RC7.1.
 
-**RC7.1 in anteprima · installazione sospesa.** Sono previste solo nuove installazioni gestite dallo ZIP ufficiale dei sorgenti. PowerShell, Bash e una CLI compatibile (solo Linux x64) richiedono verifiche per ogni piattaforma. Nessuna piattaforma è ancora approvata. I pacchetti autonomi NSIS, DMG, ZIP binario per macOS, AppImage e Debian sono rinviati.
+**RC7.1 in anteprima · installazione sospesa.** Nessuna piattaforma è approvata. Sono previste solo nuove installazioni gestite dallo ZIP ufficiale dei sorgenti su Windows x64 (PowerShell) e Linux x64 (Bash). La CLI compatibile è limitata alla prima installazione su Linux x64. Sono esclusi macOS, Arm64 e i pacchetti autonomi. CLI 0.2.2 è una versione candidata inedita. La CLI pubblicata 0.2.1 non può selezionare questa versione di Personal.
 
 La cartella `.siaas-personal-1.1.0-rc.7.1` deve essere assente nella home dell’utente. Il programma crea un profilo separato e ne verifica l’appartenenza a ogni avvio. Conserva RC7 e i suoi dati separatamente. Non riutilizzare, copiare, collegare o importare altri profili. Percorsi personalizzati, reinstallazione, migrazione, aggiornamento sul posto e ritorno a RC7 con il profilo condiviso non sono supportati. Non aprire i dati di RC7.1 con RC7.
 
@@ -214,7 +214,7 @@ go test -count=1 -timeout=8m ./...
 go vet ./...
 bash -n install.sh
 go run ./tools/build
-./dist/siaas-cli_0.2.1_linux_amd64 --version --json
+./dist/siaas-cli_0.2.2_linux_amd64 --version --json
 ```
 
 Select the filename matching the build host. On Windows PowerShell:
@@ -227,7 +227,7 @@ $env:GOTELEMETRY='off'
 go test -count=1 -timeout=8m ./...
 go vet ./...
 go run ./tools/build
-.\dist\siaas-cli_0.2.1_windows_amd64.exe --version --json
+.\dist\siaas-cli_0.2.2_windows_amd64.exe --version --json
 ```
 
 Tests use temporary directories, a built CLI executable and local release fixtures.
@@ -377,9 +377,8 @@ bash tools/prepare-release.sh dist/local-candidate
 
 This assembles all six target binaries, `SHA256SUMS`, `cli-release-v1.txt`, both
 bootstrap scripts, `RELEASE_NOTES.md`, `LICENSE`, `GO-LICENSE.txt` and `README.md`.
-The 13 checksums cover every other file in the 14-file directory. Use a new
-version and matching release notes before any future publication. The local
-fixture still uses 0.2.1. Historical native acceptance applies only to the
+The 13 checksums cover every other file in the 14-file directory. The local
+[0.2.2 candidate](docs/releases/v0.2.2.md) is unsigned and unpublished. Historical native acceptance applies only to the
 tested revisions. The
 [security review](docs/security-review.md) records fixes, trust assumptions and
 remaining historical release gates. The current [public-security review](docs/public-release-security-review.md)
