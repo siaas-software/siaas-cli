@@ -296,3 +296,27 @@ func TestRemovalRechecksAtExecution(t *testing.T) {
 		t.Fatal("unexpected legacy directory")
 	}
 }
+
+func TestRC71LinuxDesktopAdmission(t *testing.T) {
+	for _, value := range []string{"ID=ubuntu\nVERSION_ID=22.04\n", "ID=\"ubuntu\"\nVERSION_ID=\"22.04\"\n"} {
+		if !ubuntu2204(value) {
+			t.Fatal("Ubuntu 22.04 rejected")
+		}
+	}
+	for _, value := range []string{"", "ID=ubuntu\nVERSION_ID=24.04\n", "ID=debian\nVERSION_ID=22.04\n", "ID=ubuntu\nVERSION_ID=22.04\nVERSION_ID=24.04\n", "ID=ubuntu\n", "ID=ubuntu\nVERSION_ID=$(touch forbidden)\n"} {
+		if ubuntu2204(value) {
+			t.Fatal("unsupported OS identity admitted")
+		}
+	}
+	if requireRC71LinuxDesktop() != nil {
+		root := filepath.Join(t.TempDir(), isolatedLeaf)
+		report := &Report{Version: isolatedVersion, Channel: "candidate", Compatible: true, source: []byte("fixture")}
+		err := NewClient().Execute(context.Background(), "install", report, root, io.Discard)
+		if err == nil || report.Operation != nil || report.RuntimeProvisioned {
+			t.Fatal("unsupported host accepted")
+		}
+		if _, err := os.Lstat(root); !os.IsNotExist(err) {
+			t.Fatal("unsupported host created root")
+		}
+	}
+}
