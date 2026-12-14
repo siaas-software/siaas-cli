@@ -12,6 +12,12 @@ La cartella `.siaas-personal-1.1.0-rc.7.1` deve essere assente nella home dell�
 
 Se l’installazione si interrompe, conserva la cartella intera, i dati di registrazione, i log e i file di blocco. Non riprovare e non usare la disinstallazione per canale, che potrebbe agire sulla versione precedente. Chiudi tutte le istanze, verifica un backup a freddo e richiedi assistenza. Salva a parte le cartelle collegate. Ripristina RC7 solo da un suo backup verificato in un percorso separato. Mantieni tutti i dati più recenti. Le istruzioni per le versioni pubblicate non si applicano a RC7.1.
 
+### Unsigned 0.2.2 distribution
+
+The CLI executables and installer scripts are unsigned. macOS builds are not notarized. SmartScreen, Gatekeeper or local policy may warn or block installation. Keep these protections enabled and stop on refusal. Verify the official source and the SHA-256 inventory. A matching checksum cannot establish publisher identity. Interactive warning behavior requires separate checks. The macOS Apple Silicon native job could not acquire a hosted runner. Its binary is cross-built and native acceptance is deferred.
+
+For Personal RC7.1, use only a fresh isolated test account with no sensitive data or proxy credentials. Keep logs private. Electron 44.12.2 embeds Node 24.23.0 and its December security coverage is unverified. Inherited proxy settings may expose credentials in errors (CVE-2026-144275). Defer installation if an authenticated proxy is required. These restrictions apply to the Personal preview.
+
 A standalone, local command-line application for managing SIAAS products.
 
 ## License
