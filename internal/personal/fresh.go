@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -40,6 +41,10 @@ func accountMatches(u *user.User, records []byte) bool {
 }
 
 func candidateRemovalRoot() (string, error) {
+	// Candidate removal is only available to the existing Linux x64 adapter.
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+		return "", fail("unsupported_platform")
+	}
 	u, err := user.Current()
 	if err != nil || os.Getuid() != os.Geteuid() || u.Uid != strconv.Itoa(os.Getuid()) ||
 		u.HomeDir == "" || u.HomeDir == "/" || os.Getenv("HOME") != u.HomeDir ||
