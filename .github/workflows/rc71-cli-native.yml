@@ -1,0 +1,108 @@
+name: CLI 0.2.2 isolated native qualification
+on:
+  push:
+    branches:
+      - qualification/rc71-cli-native-b57f3a9
+    paths:
+      - .github/workflows/rc71-cli-native.yml
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.repository == 'siaas-software/siaas-cli' && github.event.repository.private == false
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            goos: linux
+            goarch: amd64
+            setup_arch: x64
+          - runner: ubuntu-24.04-arm
+            goos: linux
+            goarch: arm64
+            setup_arch: arm64
+          - runner: windows-2022
+            goos: windows
+            goarch: amd64
+            setup_arch: x64
+          - runner: windows-11-arm
+            goos: windows
+            goarch: arm64
+            setup_arch: arm64
+          - runner: macos-15-intel
+            goos: darwin
+            goarch: amd64
+            setup_arch: x64
+          - runner: macos-15
+            goos: darwin
+            goarch: arm64
+            setup_arch: arm64
+    env:
+      GOTOOLCHAIN: local
+      GOPROXY: 'off'
+      GOSUMDB: 'off'
+      GOTELEMETRY: 'off'
+      GOENV: 'off'
+      SIAAS_EXPECTED_OS: ${{ matrix.goos }}
+      SIAAS_EXPECTED_ARCH: ${{ matrix.goarch }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: b57f3a99579581372d0066d02d9b3294c77647bc
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: .go-version
+          architecture: ${{ matrix.setup_arch }}
+          cache: false
+          check-latest: false
+      - name: Verify source and native compiler
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b57f3a99579581372d0066d02d9b3294c77647bc"
+          test "$(go env GOHOSTOS | tr -d '\r')" = "$SIAAS_EXPECTED_OS"
+          test "$(go env GOHOSTARCH | tr -d '\r')" = "$SIAAS_EXPECTED_ARCH"
+          go version
+          test -z "$(gofmt -l cmd internal tools tests)"
+          go vet ./...
+      - name: Native CLI and offline bootstrap
+        run: go test -v -count=1 -timeout=8m ./...
+      - name: Linux amd64 race tests
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: go test -race -count=1 -timeout=8m ./...
+      - name: Windows PowerShell URI policy
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tests/powershell-policy.ps1
+      - name: Windows candidate bootstrap PATH compatibility with current public release
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($shell in @('powershell.exe','pwsh.exe')) {
+            $saved = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            $output = & $shell -NoProfile -NonInteractive -File tests/windows-path-and-session.ps1 2>&1
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = $saved
+            $output | Write-Output
+            if ($code -ne 0 -or ($output | Out-String) -notmatch 'SESSION_PATH_ACCEPTANCE=PASS') { throw "Session/PATH regression failed for $shell." }
+          }
+      - name: Windows unsigned distribution policy probes
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tests/windows-os-security.ps1
+      - name: Windows genuine standard-user acceptance
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tests/windows-standard-user.ps1
+      - name: macOS unsigned distribution policy probes
+        if: runner.os == 'macOS'
+        run: bash tests/macos-os-security.sh
