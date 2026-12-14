@@ -81,6 +81,11 @@ func checkRemovalRoot(root string, r *Report) error {
 	return nil
 }
 func (c *Client) Execute(ctx context.Context, command string, r *Report, root string, logs io.Writer) error {
+	// Never carry a prior operation receipt through a new attempt or failure.
+	if r != nil {
+		r.Operation = nil
+		r.RuntimeProvisioned = false
+	}
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
 		return fail("unsupported_platform")
 	}
@@ -89,11 +94,6 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 	}
 	if command != "uninstall" && (r == nil || !r.Compatible || len(r.source) == 0) {
 		return fail("unsupported_capability")
-	}
-	// Never carry a prior operation receipt through a new attempt or failure.
-	if r != nil {
-		r.Operation = nil
-		r.RuntimeProvisioned = false
 	}
 	if command == "uninstall" {
 		if err := checkRemovalRoot(root, r); err != nil {
