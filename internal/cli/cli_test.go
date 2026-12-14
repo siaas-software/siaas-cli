@@ -7,6 +7,7 @@ import (
 	"errors"
 	"github.com/siaas-software/siaas-cli/internal/personal"
 	"io"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -166,6 +167,9 @@ func TestFirstPartyExecutionRouting(t *testing.T) {
 		{[]string{"install", "personal", "--check"}, true, 0, 0},
 		{[]string{"uninstall", "personal", "--yes", "--rc"}, true, 1, 0},
 	} {
+		if tc.args[0] == "uninstall" && (runtime.GOOS != "linux" || runtime.GOARCH != "amd64") {
+			tc.exit, tc.calls = 5, 0
+		}
 		calls := 0
 		var out, diagnostics bytes.Buffer
 		got := runLifecycle(append(tc.args, "--json"), &out, &diagnostics,
@@ -187,6 +191,11 @@ func TestFirstPartyExecutionRouting(t *testing.T) {
 		var result Result
 		if json.Unmarshal(out.Bytes(), &result) != nil {
 			t.Fatal("invalid JSON")
+		}
+		if tc.args[0] == "uninstall" && tc.exit != 0 {
+			if result.OK || result.Error == nil || result.Error.Code != "lifecycle_failed" || result.Personal == nil || result.Personal.Operation != nil || result.Personal.RuntimeProvisioned {
+				t.Fatal("unsafe uninstall refusal")
+			}
 		}
 		if tc.exit == 0 && tc.calls > 0 {
 			if result.Personal == nil || result.Personal.Operation == nil || result.Personal.Operation.Command != strings.Fields(tc.args[0])[0] || result.Personal.Operation.Status != "completed" {
