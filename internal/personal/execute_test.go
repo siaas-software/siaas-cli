@@ -16,8 +16,12 @@ import (
 func TestExecutionFailsBeforeWritesWithoutCapability(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "absent")
 	for _, command := range []string{"install", "update", "rollback"} {
-		if NewClient().Execute(context.Background(), command, &Report{}, root, io.Discard) == nil {
+		report := &Report{Operation: &OperationReceipt{Status: "completed"}, RuntimeProvisioned: true}
+		if NewClient().Execute(context.Background(), command, report, root, io.Discard) == nil {
 			t.Fatal("missing capability accepted")
+		}
+		if report.Operation != nil || report.RuntimeProvisioned {
+			t.Fatal("early refusal retained stale operation metadata")
 		}
 	}
 	if _, e := os.Stat(root); !os.IsNotExist(e) {
