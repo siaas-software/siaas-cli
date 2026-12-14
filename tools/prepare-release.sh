@@ -14,13 +14,21 @@ read -r schema version < "$stage/cli-release-v1.txt"
 [[ "$schema" == siaas-cli-release-v1 && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 cp -- install.sh install.ps1 "$stage/"
 cp -- "docs/releases/v$version.md" "$stage/RELEASE_NOTES.md"
-cp -- internal/cli/NOTICE.txt "$stage/GO-LICENSE.txt"
+cmp LICENSE "$stage/LICENSE"
+cmp internal/cli/NOTICE.txt "$stage/GO-LICENSE.txt"
+cmp README.md "$stage/README.md"
+for script in install.sh install.ps1; do
+  # Standalone downloads must retain the complete original-work grant.
+  sed 's/^/# /;s/^# $/#/' LICENSE | cmp - <(tail -n "$(wc -l < LICENSE)" "$stage/$script")
+done
 (
   cd "$stage"
-  # Build metadata already contains the six executable checksums. Include every
-  # supplemental asset, including the bootstrap's trusted manifest, in the list.
-  sha256sum cli-release-v1.txt install.sh install.ps1 RELEASE_NOTES.md GO-LICENSE.txt >> SHA256SUMS
-  sha256sum --check SHA256SUMS
+  # The build already covers the executables, both licenses and README.
+  sha256sum cli-release-v1.txt install.sh install.ps1 RELEASE_NOTES.md >> SHA256SUMS
+  sha256sum --check --strict SHA256SUMS
+  # Every distributed file except SHA256SUMS must occur exactly once.
+  diff -u <(printf '%s\n' * | grep -vx SHA256SUMS | LC_ALL=C sort) \
+          <(cut -c67- SHA256SUMS | LC_ALL=C sort)
 )
 # Output is intentionally fresh: no stale release metadata or artifacts survive.
 [[ ! -e "$destination" && ! -L "$destination" ]]
