@@ -1,0 +1,130 @@
+name: CLI 0.2.2 canonical assembly and offline PATH
+on:
+  push:
+    branches: [qualification/cli022-canonical-20261215]
+    paths: [.github/workflows/cli022-canonical.yml]
+permissions:
+  contents: read
+env:
+  TZ: UTC
+  CLI: eea4970bb98a650ba0bce66335ed119ebde4b3bb
+  TREE: a4dfefe27d3028b77084e904b5b9f24b1dc76a65
+  GOTOOLCHAIN: local
+  GOPROXY: 'off'
+  GOSUMDB: 'off'
+  GOENV: 'off'
+  GOTELEMETRY: 'off'
+jobs:
+  assemble:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    outputs:
+      id: ${{ steps.upload.outputs.artifact-id }}
+      sha: ${{ steps.build.outputs.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: eea4970bb98a650ba0bce66335ed119ebde4b3bb
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: .go-version
+          cache: false
+          check-latest: false
+      - id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CLI"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          test -z "$(git status --porcelain)"
+          test "$(go env GOVERSION)" = go1.27.3
+          test -z "$(gofmt -l cmd internal tools tests)"
+          bash -n install.sh
+          go vet ./...
+          go test -count=1 -timeout=8m ./...
+          go test -race -count=1 -timeout=8m ./...
+          bash tools/prepare-release.sh "$RUNNER_TEMP/payload"
+          cd "$RUNNER_TEMP"
+          test "$(ls -A payload | wc -l)" = 14
+          (cd payload; sha256sum -c --strict SHA256SUMS)
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          data=Path('payload/cli-release-v1.txt').read_text().splitlines()
+          assert data[0]=='siaas-cli-release-v1 0.2.2' and len(data)==7
+          targets={(o,a) for o in ('linux','darwin','windows') for a in ('amd64','arm64')}
+          for line in data[1:]:
+              o,a,name,h,n=line.split()
+              targets.remove((o,a))
+              assert name==f'siaas-cli_0.2.2_{o}_{a}'+('.exe' if o=='windows' else '')
+              b=Path('payload',name).read_bytes()
+              assert len(b)==int(n) and hashlib.sha256(b).hexdigest()==h
+          assert not targets
+          PY
+          bash payload/install.sh --from-dir "$PWD/payload" --install-dir "$PWD/bin"
+          export PATH="$PWD/bin:$PATH"
+          test "$(command -v siaas)" = "$PWD/bin/siaas"
+          test "$(siaas --version)" = 'siaas 0.2.2'
+          cmp bin/siaas payload/siaas-cli_0.2.2_linux_amd64
+          { echo "$CLI $TREE $GITHUB_SHA $GITHUB_RUN_ID"; go version; stat -c '%n %s' payload/*; sha256sum payload/*; } | tee receipt.txt
+          tar -cf cli.tar payload receipt.txt
+          echo "sha=$(sha256sum cli.tar | cut -d' ' -f1)" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        with:
+          name: rc71-cli-canonical
+          path: ${{ runner.temp }}/cli.tar
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: false
+  windows-path:
+    needs: assemble
+    runs-on: windows-2022
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: eea4970bb98a650ba0bce66335ed119ebde4b3bb
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.assemble.outputs.id }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/transfer
+      - shell: pwsh
+        env:
+          SHA: ${{ needs.assemble.outputs.sha }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git rev-parse HEAD) -cne $env:CLI -or (git rev-parse 'HEAD^{tree}') -cne $env:TREE) { throw 'source' }
+          $tar=Join-Path $env:RUNNER_TEMP 'transfer/cli.tar'
+          if ((Get-FileHash $tar).Hash.ToLowerInvariant() -cne $env:SHA) { throw 'transfer' }
+          tar -xf $tar -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE) {throw 'tar'}
+          $env:PAYLOAD=Join-Path $env:RUNNER_TEMP 'payload'
+          $sums=Get-Content "$env:PAYLOAD/SHA256SUMS"
+          if ($sums.Count -ne 13 -or @(Get-ChildItem $env:PAYLOAD -Force).Count -ne 14) { throw 'inventory' }
+          $seen=@{}
+          foreach ($line in $sums) {
+            if ($line -cnotmatch '^([0-9a-f]{64})  ([a-zA-Z0-9._-]+)$') { throw 'format' }
+            $name=$Matches[2]
+            if ($seen[$name] -or (Get-FileHash "$env:PAYLOAD/$name").Hash.ToLowerInvariant() -cne $Matches[1]) {throw 'digest'}
+            $seen[$name]=1
+          }
+          $fixture=Get-Content tests/windows-path-and-session.ps1 -Raw
+          $fixture=$fixture.Replace("Join-Path $([char]36)repository 'install.ps1'",'Join-Path $env:PAYLOAD "install.ps1"')
+          # The official offline mode requires explicit opt-in for PATH.
+          $parts=$fixture -split 'Invoke-Expression \$installer'
+          if ($parts.Count -ne 5) {throw 'fixture calls'}
+          $call='& (Join-Path $env:PAYLOAD "install.ps1") -FromDir $env:PAYLOAD'
+          $fixture=$parts[0]+$call+' -AddToPath'+$parts[1]+$call+' -AddToPath'+$parts[2]+$call+$parts[3]+$call+$parts[4]
+          $fixture=$fixture.Replace(') -InstallDir',') -FromDir $env:PAYLOAD -InstallDir').Replace(') -NoPath',') -FromDir $env:PAYLOAD -NoPath')
+          $fixture=$fixture.Replace('0\.2\.[01]', '0\.2\.2')
+          if ([regex]::Matches($fixture,'-FromDir').Count -ne 6 -or !$fixture.Contains('0\.2\.2')) {throw 'fixture drift'}
+          Set-Content tests/path-candidate.ps1 $fixture -Encoding ascii
+          foreach ($exe in @('powershell.exe','pwsh.exe')) {
+            & $exe -NoProfile -File tests/path-candidate.ps1
+            if ($LASTEXITCODE) {throw 'PATH tests'}
+          }
