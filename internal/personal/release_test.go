@@ -342,6 +342,11 @@ func TestMaintenanceCandidateOrder(t *testing.T) {
 }
 
 func TestFreshRuntimeAdmission(t *testing.T) {
+	for _, version := range []string{isolatedVersion, rc72Version} {
+		t.Run(version, func(t *testing.T) { checkFreshRuntime(t, version) })
+	}
+}
+func checkFreshRuntime(t *testing.T, version string) {
 	for _, tc := range []struct {
 		name, node, digest string
 		valid              bool
@@ -352,15 +357,15 @@ func TestFreshRuntimeAdmission(t *testing.T) {
 		{"wrong archive", "24.24.0", strings.Repeat("a", 64), false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c, content, releases := fixtures(t, isolatedVersion)
+			c, content, releases := fixtures(t, version)
 			r := &releases[0]
-			prefix := "SIAAS-Personal-" + isolatedVersion
-			archive := sourceZip(t, strings.Repeat("a", 40), isolatedVersion, map[string]string{
+			prefix := "SIAAS-Personal-" + version
+			archive := sourceZip(t, strings.Repeat("a", 40), version, map[string]string{
 				"runtime.json":                     `{"nodeVersion":"` + tc.node + `"}`,
-				"scripts/lib/cli-first-party.json": `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"freshOnly":"1.1.0-rc.7.1"}`,
+				"scripts/lib/cli-first-party.json": `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"freshOnly":"` + version + `"}`,
 			})
 			replaceAsset(content, r, prefix+"-source.zip", archive)
-			replaceAsset(content, r, prefix+"-install.json", encoded(sourceIndex{1, isolatedVersion, tc.node}))
+			replaceAsset(content, r, prefix+"-install.json", encoded(sourceIndex{1, version, tc.node}))
 			var manifests map[string]manifest
 			if err := json.Unmarshal(content[releaseBase+"download/"+r.Tag+"/rc-manifests.json"], &manifests); err != nil {
 				t.Fatal(err)
@@ -382,7 +387,7 @@ func TestFreshRuntimeAdmission(t *testing.T) {
 				manifests[key] = m
 			}
 			replaceAsset(content, r, "rc-manifests.json", encoded(manifests))
-			report, err := c.Audit(context.Background(), Selection{isolatedVersion, "candidate", "linux", "x64"})
+			report, err := c.Audit(context.Background(), Selection{version, "candidate", "linux", "x64"})
 			if !tc.valid {
 				assertCode(t, err, "invalid_release")
 				return
@@ -390,11 +395,11 @@ func TestFreshRuntimeAdmission(t *testing.T) {
 			if err != nil || !report.Compatible || report.RuntimeVersion != tc.node || report.RuntimeProvisioned {
 				t.Fatalf("runtime admission: %+v %v", report, err)
 			}
-			win, err := c.Audit(context.Background(), Selection{isolatedVersion, "candidate", "win32", "x64"})
+			win, err := c.Audit(context.Background(), Selection{version, "candidate", "win32", "x64"})
 			if err != nil || win.Compatible || win.RuntimeProvisioned || win.Blocker != "unsupported_capability" {
 				t.Fatalf("expected read-only Windows audit: %+v %v", win, err)
 			}
-			for _, target := range []Selection{{isolatedVersion, "candidate", "linux", "arm64"}, {isolatedVersion, "candidate", "darwin", "x64"}, {isolatedVersion, "candidate", "win32", "arm64"}, {isolatedVersion, "candidate", "darwin", "arm64"}} {
+			for _, target := range []Selection{{version, "candidate", "linux", "arm64"}, {version, "candidate", "darwin", "x64"}, {version, "candidate", "win32", "arm64"}, {version, "candidate", "darwin", "arm64"}} {
 				_, err := c.Audit(context.Background(), target)
 				assertCode(t, err, "unsupported_platform")
 			}
@@ -404,14 +409,14 @@ func TestFreshRuntimeAdmission(t *testing.T) {
 				{"linux-x64": manifests["linux-x64"], "win32-x64": manifests["linux-x64"]},
 			} {
 				replaceAsset(content, r, "rc-manifests.json", encoded(bad))
-				_, err := c.Audit(context.Background(), Selection{isolatedVersion, "candidate", "linux", "x64"})
+				_, err := c.Audit(context.Background(), Selection{version, "candidate", "linux", "x64"})
 				assertCode(t, err, "invalid_release")
 			}
 			wm := manifests["win32-x64"]
 			wm.Runtime.SHA256 = isolatedSHA256
 			manifests["win32-x64"] = wm
 			replaceAsset(content, r, "rc-manifests.json", encoded(manifests))
-			_, err = c.Audit(context.Background(), Selection{isolatedVersion, "candidate", "linux", "x64"})
+			_, err = c.Audit(context.Background(), Selection{version, "candidate", "linux", "x64"})
 			assertCode(t, err, "invalid_release")
 		})
 	}

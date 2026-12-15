@@ -103,7 +103,7 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 	if e := privatePath(root); e != nil {
 		return e
 	}
-	isolated := r != nil && r.Version == isolatedVersion
+	isolated := r != nil && isolatedRelease(r.Version)
 	var attempt string
 	if isolated {
 		if err := freshTarget(command, r, root); err != nil {
@@ -112,8 +112,8 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		var nonce [32]byte
 		rand.Read(nonce[:])
 		attempt = hex.EncodeToString(nonce[:])
-	} else if filepath.Base(root) == isolatedLeaf {
-		return fmt.Errorf("RC7.1 transitions are unavailable")
+	} else if filepath.Base(root) == isolatedLeaf || filepath.Base(root) == ".siaas-personal-"+rc72Version {
+		return fmt.Errorf("RC7.1/RC7.2 transitions are unavailable")
 	}
 	ownerFile := filepath.Join(root, "cli-owner.json")
 	var owner ownership
@@ -195,8 +195,8 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 			return fmt.Errorf("unverified active installation")
 		}
 	}
-	if current.Version == isolatedVersion {
-		return fmt.Errorf("RC7.1 cannot transition")
+	if isolatedRelease(current.Version) {
+		return fmt.Errorf("RC7.1/RC7.2 cannot transition")
 	}
 	if command == "update" && !active {
 		return fmt.Errorf("no managed installation to update")
@@ -401,8 +401,8 @@ func finishOperation(root, command string, report *Report) error {
 	if err != nil || len(data) > 65536 || json.Unmarshal(data, &state) != nil || state.CLI != 1 || state.Version != report.Version || !validVersion(state.Version) {
 		return fmt.Errorf("installed-state receipt verification failed")
 	}
-	if state.Version == isolatedVersion {
-		if e := verifyFresh(root, data); e != nil {
+	if isolatedRelease(state.Version) {
+		if e := verifyFresh(root, data, state.Version); e != nil {
 			return e
 		}
 	}
@@ -490,7 +490,7 @@ func (c *Client) bootstrap(ctx context.Context, root string, m *manifest) (strin
 	dest := filepath.Join(root, "runtimes", "node-v"+spec.Version+"-linux-x64")
 	node := filepath.Join(dest, "bin", "node")
 	if _, e := os.Stat(dest); e == nil {
-		if m.Version == isolatedVersion {
+		if isolatedRelease(m.Version) {
 			return "", fmt.Errorf("unexpected existing runtime")
 		}
 		return node, nil
@@ -503,7 +503,7 @@ func (c *Client) bootstrap(ctx context.Context, root string, m *manifest) (strin
 	if hex.EncodeToString(sum[:]) != hash {
 		return "", fail("integrity_error")
 	}
-	if m.Version == isolatedVersion {
+	if isolatedRelease(m.Version) {
 		if privatePath(root) != nil {
 			return "", fmt.Errorf("invalid installation ancestor")
 		}

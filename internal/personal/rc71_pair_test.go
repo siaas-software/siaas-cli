@@ -20,7 +20,11 @@ func TestRC71LocalPair(t *testing.T) {
 	if !filepath.IsAbs(dir) || len(sha) != 40 {
 		t.Fatal("expected absolute directory and full Personal commit")
 	}
-	c, content, releases := fixtures(t, isolatedVersion)
+	version := isolatedVersion
+	if _, err := os.Stat(filepath.Join(dir, "SIAAS-Personal-"+rc72Version+"-source.zip")); err == nil {
+		version = rc72Version
+	}
+	c, content, releases := fixtures(t, version)
 	r := releases[0]
 	r.Assets = nil
 	entries, err := os.ReadDir(dir)
@@ -43,7 +47,7 @@ func TestRC71LocalPair(t *testing.T) {
 	content[api+"/releases/tags/"+r.Tag] = encoded(r)
 	content[api+"/git/ref/tags/"+r.Tag] = []byte(fmt.Sprintf(`{"ref":"refs/tags/%s","object":{"type":"commit","sha":"%s"}}`, r.Tag, sha))
 	for _, platform := range []string{"linux", "win32"} {
-		report, err := c.Audit(context.Background(), Selection{isolatedVersion, "candidate", platform, "x64"})
+		report, err := c.Audit(context.Background(), Selection{version, "candidate", platform, "x64"})
 		if err != nil {
 			t.Fatal(platform, err)
 		}
