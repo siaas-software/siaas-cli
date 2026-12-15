@@ -1,20 +1,20 @@
 # SIAAS CLI
 
-**RC7.1 prerelease · installation on hold.** No platform is approved. Only fresh managed installations from the official source ZIP are planned on Windows x64 (PowerShell) and Ubuntu 22.04 x64 glibc (Bash), with a working Chromium sandbox. The compatible CLI is limited to fresh Personal installation on that Ubuntu environment; read-only manifest checks describe adapter compatibility, not desktop host acceptance. Ubuntu 24.04 and other Linux distributions are outside this RC desktop scope. macOS, Arm64 and standalone packages are excluded. CLI 0.2.2 is an unpublished candidate. Published CLI 0.2.1 cannot select this version of Personal.
+**RC7.1 prerelease · source-only isolated testing.** Install Personal RC7.1 only after official publication and integrated L3 acceptance. Fresh managed installations are limited to Windows x64 (PowerShell) and Ubuntu 22.04 x64 glibc (Bash), with a working Chromium sandbox. The compatible CLI is limited to fresh Personal installation on that Ubuntu environment; read-only manifest checks describe adapter compatibility, not desktop host acceptance. Ubuntu 24.04 and other Linux distributions are outside this RC desktop scope. macOS, Arm64 and standalone packages are excluded. CLI 0.2.2 adds this maintenance release contract. CLI 0.2.1 cannot select this version of Personal.
 
 The installer needs the path `.siaas-personal-1.1.0-rc.7.1` in your home folder to be absent. It creates a separate profile and verifies ownership at launch. Keep RC7 and its data separate. Never reuse, copy, link or import another profile. Path overrides, reinstall, migration, in-place update and shared-profile rollback are unsupported. Never open RC7.1 data with RC7.
 
-If setup stops, preserve the entire directory, registration, logs and locks. Do not retry or use a channel uninstall command. It may target a previous installation. Close all instances and verify a separate cold backup before requesting manual recovery. Back up linked folders separately. Restore RC7 only from its own verified backup to a separate location. Keep all newer data. Instructions for published versions do not apply to RC7.1.
+If setup stops, preserve the entire directory, registration, logs and locks. Do not retry or use a channel uninstall command. It may target a previous installation. Close all instances and verify a separate cold backup before requesting manual recovery. Back up linked folders separately. Restore RC7 only from its own verified backup to a separate location. Keep all newer data. Instructions for earlier published versions do not apply to RC7.1.
 
-**RC7.1 in anteprima · installazione sospesa.** Nessuna piattaforma è approvata. Sono previste solo nuove installazioni gestite dallo ZIP ufficiale dei sorgenti su Windows x64 (PowerShell) e Ubuntu 22.04 x64 glibc (Bash), con sandbox Chromium funzionante. La CLI compatibile è limitata alla prima installazione di Personal nello stesso ambiente Ubuntu; i controlli in sola lettura dei manifest non attestano la compatibilità desktop dell’host. Ubuntu 24.04 e le altre distribuzioni Linux sono escluse dal supporto desktop di questa RC. Sono esclusi macOS, Arm64 e i pacchetti autonomi. CLI 0.2.2 è una versione candidata inedita. La CLI pubblicata 0.2.1 non può selezionare questa versione di Personal.
+**RC7.1 in anteprima · prove isolate dai sorgenti.** Installare Personal RC7.1 solo dopo la pubblicazione ufficiale e l’accettazione L3 integrata. Le nuove installazioni gestite sono limitate a Windows x64 (PowerShell) e Ubuntu 22.04 x64 glibc (Bash), con sandbox Chromium funzionante. La CLI compatibile è limitata alla prima installazione di Personal nello stesso ambiente Ubuntu; i controlli in sola lettura dei manifest non attestano la compatibilità desktop dell’host. Ubuntu 24.04 e le altre distribuzioni Linux sono escluse dal supporto desktop di questa RC. Sono esclusi macOS, Arm64 e i pacchetti autonomi. CLI 0.2.2 aggiunge il contratto di questa release di manutenzione. La CLI 0.2.1 non può selezionare questa versione di Personal.
 
 La cartella `.siaas-personal-1.1.0-rc.7.1` deve essere assente nella home dell’utente. Il programma crea un profilo separato e ne verifica l’appartenenza a ogni avvio. Conserva RC7 e i suoi dati separatamente. Non riutilizzare, copiare, collegare o importare altri profili. Percorsi personalizzati, reinstallazione, migrazione, aggiornamento sul posto e ritorno a RC7 con il profilo condiviso non sono supportati. Non aprire i dati di RC7.1 con RC7.
 
-Se l’installazione si interrompe, conserva la cartella intera, i dati di registrazione, i log e i file di blocco. Non riprovare e non usare la disinstallazione per canale, che potrebbe agire sulla versione precedente. Chiudi tutte le istanze, verifica un backup a freddo e richiedi assistenza. Salva a parte le cartelle collegate. Ripristina RC7 solo da un suo backup verificato in un percorso separato. Mantieni tutti i dati più recenti. Le istruzioni per le versioni pubblicate non si applicano a RC7.1.
+Se l’installazione si interrompe, conserva la cartella intera, i dati di registrazione, i log e i file di blocco. Non riprovare e non usare la disinstallazione per canale, che potrebbe agire sulla versione precedente. Chiudi tutte le istanze, verifica un backup a freddo e richiedi assistenza. Salva a parte le cartelle collegate. Ripristina RC7 solo da un suo backup verificato in un percorso separato. Mantieni tutti i dati più recenti. Le istruzioni per le precedenti versioni pubblicate non si applicano a RC7.1.
 
 ### Unsigned 0.2.2 distribution
 
-The CLI executables and installer scripts are unsigned. macOS builds are not notarized. SmartScreen, Gatekeeper or local policy may warn or block installation. Keep these protections enabled and stop on refusal. Verify the official source and the SHA-256 inventory. A matching checksum cannot establish publisher identity. Interactive warning behavior requires separate checks. The macOS Apple Silicon native job could not acquire a hosted runner. Its binary is cross-built and native acceptance is deferred.
+The CLI executables and installer scripts are unsigned. macOS builds are not notarized. SmartScreen, Gatekeeper or local policy may warn or block installation. Keep these protections enabled and stop on refusal. Verify the official source and the SHA-256 inventory. A matching checksum cannot establish publisher identity. Interactive warning behavior requires separate checks. The earlier macOS Apple Silicon capacity deferral was resolved by the [six-platform native matrix for the reviewed 0.2.2 candidate](https://github.com/siaas-software/siaas-cli/actions/runs/49486394776). Final integrated release and published-asset checks remain distinct.
 
 For Personal RC7.1, use only a fresh isolated test account with no sensitive data or proxy credentials. Keep logs private. Electron 44.12.2 embeds Node 24.23.0 and its December security coverage is unverified. Inherited proxy settings may expose credentials in errors (CVE-2026-144275). Defer installation if an authenticated proxy is required. These restrictions apply to the Personal preview.
 
@@ -36,22 +36,24 @@ assets and their checksums remain unchanged.
 
 No administrator privileges or Node.js, npm, Electron, Docker, Ollama or Go installation is required to run the CLI.
 
+The following 0.2.2 bootstrap links apply only after v0.2.2 has been officially published, verified and designated Latest. Until then use the existing official stable CLI release.
+
 ### Windows (PowerShell)
 
 PowerShell 5.1 or later. For installation or upgrade, after reviewing and trusting the official release script, run:
 
 ```powershell
-irm https://github.com/siaas-software/siaas-cli/releases/download/v0.2.1/install.ps1 | iex
+irm https://github.com/siaas-software/siaas-cli/releases/download/v0.2.2/install.ps1 | iex
 ```
 
 The default installation configures your user PATH and the current PowerShell session. The session remains open. Existing CLI installations are upgraded in place, retaining the previous executable as `siaas.exe.backup.*`. No Personal installation or data is changed.
 
-Verify with `siaas --version` (currently `siaas 0.2.1`).
+Verify with `siaas --version` (expected `siaas 0.2.2` after publication as Latest).
 
 Alternatively, download and inspect the script before executing it:
 
 ```powershell
-Invoke-WebRequest -Uri "https://github.com/siaas-software/siaas-cli/releases/download/v0.2.1/install.ps1" -OutFile install-siaas-cli.ps1
+Invoke-WebRequest -Uri "https://github.com/siaas-software/siaas-cli/releases/download/v0.2.2/install.ps1" -OutFile install-siaas-cli.ps1
 ```
 
 Review the script and compare its SHA-256 against the release's SHA256SUMS. Then run under your existing execution policy:
@@ -64,7 +66,7 @@ siaas --version
 ### Linux and macOS (Bash)
 
 ```bash
-curl -fsSL https://github.com/siaas-software/siaas-cli/releases/download/v0.2.1/install.sh -o install-siaas-cli.sh
+curl -fsSL https://github.com/siaas-software/siaas-cli/releases/download/v0.2.2/install.sh -o install-siaas-cli.sh
 ```
 
 Review the script and compare its SHA-256 against the release's SHA256SUMS. Then run:
@@ -75,7 +77,7 @@ export PATH="$HOME/.local/bin:$PATH"
 siaas --version
 ```
 
-See [official releases](https://github.com/siaas-software/siaas-cli/releases). The bootstrap selects the latest stable CLI release and verifies executable size and SHA-256. The versioned URL pins the script, not the installed CLI version. On Unix the PATH change above applies only to the current terminal; add it to your shell configuration for future sessions. Windows v0.2.1 keeps the interactive PowerShell session open when evaluated with Invoke-Expression and adds the default verified CLI directory to user and current-process PATH. Artifacts are unsigned; respect OS security policies.
+See [official releases](https://github.com/siaas-software/siaas-cli/releases). The bootstrap selects the latest stable CLI release and verifies executable size and SHA-256. The versioned URL pins the script, not the installed CLI version. On Unix the PATH change above applies only to the current terminal; add it to your shell configuration for future sessions. The Windows bootstrap keeps the interactive PowerShell session open when evaluated with Invoke-Expression and adds the default verified CLI directory to user and current-process PATH. Artifacts are unsigned; respect OS security policies.
 
 | OS | Architectures | Default executable |
 | --- | --- | --- |
@@ -91,7 +93,7 @@ siaas --version
 siaas --version --json
 ```
 
-Installing the CLI does not install SIAAS Personal. The current stable release is [v0.2.1](https://github.com/siaas-software/siaas-cli/releases/tag/v0.2.1). It retains the v0.2.0 CLI capabilities and fixes the Windows bootstrap. Run the installed CLI's help to discover its capabilities.
+Installing the CLI does not install SIAAS Personal. See the [current stable release](https://github.com/siaas-software/siaas-cli/releases/latest). Version 0.2.2 adds Personal RC7.1 manifest and fresh-install support; older release contracts remain distinct. Run the installed CLI's help to discover its capabilities.
 
 ## 3. Commands
 
@@ -154,7 +156,7 @@ or `error: {code, message}`. Help also includes the embedded Go runtime copyrigh
 notice; `--version` remains short.
 
 ```json
-{"schemaVersion":1,"ok":true,"command":"version","version":"0.2.1","message":"siaas 0.2.1"}
+{"schemaVersion":1,"ok":true,"command":"version","version":"0.2.2","message":"siaas 0.2.2"}
 ```
 
 Mutating Personal commands verify the official first-party capability and
@@ -196,7 +198,7 @@ contract and evidence. Public RC4 → RC5 update acceptance passed; other change
 
 Linux x64 installation, repeat installation, RC4 → RC5 update, refusal of downgrade and repeated uninstall passed [v0.2.1 acceptance](https://github.com/siaas-software/siaas-cli/actions/runs/45403602878). Personal lifecycle mutations remain Linux x64 only; native GUI acceptance and lifecycle mutations on other platforms are not established. See [native lifecycle evidence](docs/m2-native-success.md) and [issue #2](https://github.com/siaas-software/siaas-cli/issues/2).
 
-## Current release verification — v0.2.1
+## Historical release verification — v0.2.1
 
 - [Native acceptance](https://github.com/siaas-software/siaas-cli/actions/runs/45403602878): all seven jobs passed, including six native targets. Windows x64 and ARM64 passed PowerShell 5.1 and 7.6.10 session/PATH regressions and genuine standard-user acceptance.
 - [Asset preparation](https://github.com/siaas-software/siaas-cli/actions/runs/45406881274) and [publication](https://github.com/siaas-software/siaas-cli/actions/runs/45407418952): 12 assets, SHA-256 and anonymous downloads verified; public Linux bootstrap passed. Stable Latest, published 24 November 2026, source commit `c1c5e3ec0d6bbfd86b06f388e1204d231866fdc5`.
@@ -384,7 +386,7 @@ bash tools/prepare-release.sh dist/local-candidate
 This assembles all six target binaries, `SHA256SUMS`, `cli-release-v1.txt`, both
 bootstrap scripts, `RELEASE_NOTES.md`, `LICENSE`, `GO-LICENSE.txt` and `README.md`.
 The 13 checksums cover every other file in the 14-file directory. The local
-[0.2.2 candidate](docs/releases/v0.2.2.md) is unsigned and unpublished. Historical native acceptance applies only to the
+[0.2.2 release](docs/releases/v0.2.2.md) is unsigned; publication and final verification are separate gates. Historical native acceptance applies only to the
 tested revisions. The
 [security review](docs/security-review.md) records fixes, trust assumptions and
 remaining historical release gates. The current [public-security review](docs/public-release-security-review.md)
