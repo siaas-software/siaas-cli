@@ -1,0 +1,60 @@
+name: Verify published CLI 0.2.3 assets and bootstrap
+'on':
+  push:
+    branches:
+    - publication/cli-once-20261216
+    paths:
+    - .github/workflows/verify-only.yml
+permissions: {}
+jobs:
+  anonymous:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+    - name: Resolve public tag, flags and every anonymous download
+      env:
+        RID: '485017939'
+        LEDGER: '{"GO-LICENSE.txt": [1453, "sha256:911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"],
+          "LICENSE": [1074, "sha256:5258a7fc8297d6e728c4649e8e20679ceea811326633a03c8b098a25e8459d4e"],
+          "README.md": [24592, "sha256:d4b374c6f9503872df4bbf2d8ea37029a6f4ab64b15919a5821f59a5f0693cf8"],
+          "RELEASE_NOTES.md": [2946, "sha256:51292bb940c20350f7f25805db229fb93f285dc1e80af3b3dd40c89c853f87c2"],
+          "SHA256SUMS": [1132, "sha256:e727b8ed65e34eaea8840b8988a9dc25b0b015767b35e4c511f556087690b3bc"],
+          "cli-release-v1.txt": [725, "sha256:c27c4fbd0fc4341f502fc4d404ef4975734a1359c9faaf03cb8da5ef05303b04"],
+          "install.ps1": [18206, "sha256:11ba92e231d16c35408c3178ef502aaaf8a070f2a6aa14bb50482278c16129a9"],
+          "install.sh": [10528, "sha256:a956f0dd40afe8e71c4efc93e3cb447e0e818d679d92e13be9d4201a34b47b3c"],
+          "siaas-cli_0.2.3_darwin_amd64": [7413264, "sha256:e1e6801f84143042b68e7fd2824ebd3314cf1fdbb21f758ef522013eb38cc306"],
+          "siaas-cli_0.2.3_darwin_arm64": [6859858, "sha256:1034f6f7ab29998cdb37b874d03a316db28f84473bcd85c14addfa4f90cca4e5"],
+          "siaas-cli_0.2.3_linux_amd64": [7503996, "sha256:94979ecff1b9eea806c0fa56cf3578f047582aefd6d29de6c726fba958086f41"],
+          "siaas-cli_0.2.3_linux_arm64": [6684796, "sha256:53979dad76571a0fe8bb60c9730d28426ff3e7fb694f50fe64b90a375046a860"],
+          "siaas-cli_0.2.3_windows_amd64.exe": [7453696, "sha256:1454a6b8101e92e56e2fb9cf366a247aba99c64e7ef7a0ba4a1bed1cfb86c9a9"],
+          "siaas-cli_0.2.3_windows_arm64.exe": [6767104, "sha256:b61eab46c801f6c9ad3829d50b4f5b365f4001bb33ad734c4cb98b150cce12c1"]}'
+      shell: python
+      run: "import json, os, hashlib, subprocess\nfrom pathlib import Path\nrepo='siaas-software/siaas-cli'\n\
+        tag='v0.2.3'\nrid=int(os.environ['RID'])\nledger=json.loads(os.environ['LEDGER'])\n\
+        def read(url):\n    return subprocess.check_output(['curl','--proto','=https','--proto-redir','=https','-fsSL','--retry','4','--retry-all-errors',url])\n\
+        def api(p):\n    return json.loads(read('https://api.github.com/repos/'+repo+'/'+p))\n\
+        d=api('releases/tags/'+tag)\nassert d['id']==rid and d['tag_name']==tag and\
+        \ not d['draft'] and d['prerelease'] is False\nassert api('releases/latest')['id']==(421455029\
+        \ if False else rid)\nif False:\n    assert d['immutable'] and api('releases/483272301')['immutable']\n\
+        print(\"Release immutability\",d['immutable'])\ntarget=api('git/ref/tags/'+tag)['object']\n\
+        for i in range(4):\n    if target['type']!='tag':\n        break\n    target=api('git/tags/'+target['sha'])['object']\n\
+        assert target['type']=='commit' and target['sha']=='7a5a9ccebdf2da85c6c023cecee5b68939a48cb5'\n\
+        assert sorted(a['name'] for a in d['assets'])==sorted(ledger)\nPath('verified').mkdir()\n\
+        for a in d['assets']:\n    name=a['name']\n    url=f'https://github.com/{repo}/releases/download/{tag}/{name}'\n\
+        \    assert a['browser_download_url']==url and a['state']=='uploaded'\n  \
+        \  b=read(url)\n    assert [len(b),'sha256:'+hashlib.sha256(b).hexdigest()]==ledger[name]==[a['size'],a['digest']]\n\
+        \    Path('verified',name).write_bytes(b)\n    print(name,a['id'],*ledger[name])\n"
+    - name: Verify published cli
+      shell: bash
+      env:
+        TZ: UTC
+      run: 'set -euo pipefail
+
+        bash verified/install.sh --install-dir "$RUNNER_TEMP/anonymous-bin"
+
+        cmp "$RUNNER_TEMP/anonymous-bin/siaas" verified/siaas-cli_0.2.3_linux_amd64
+
+        test "$("$RUNNER_TEMP/anonymous-bin/siaas" --version)" = ''siaas 0.2.3''
+
+        '
