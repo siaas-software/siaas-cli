@@ -47,7 +47,7 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 		return nil, err
 	}
 	version := r.Tag[1:]
-	if version == isolatedVersion && (s.Arch != "x64" || (s.Platform != "linux" && s.Platform != "win32")) {
+	if isolatedRelease(version) && (s.Arch != "x64" || (s.Platform != "linux" && s.Platform != "win32")) {
 		return nil, fail("unsupported_platform")
 	}
 	commit, err := c.commit(ctx, r.Tag)
@@ -116,7 +116,7 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 			return nil, err
 		}
 		platforms, arches := []string{"linux", "win32", "darwin"}, []string{"x64", "arm64"}
-		if version == isolatedVersion {
+		if isolatedRelease(version) {
 			platforms, arches = []string{"linux", "win32"}, []string{"x64"}
 		}
 		if len(manifests) != len(platforms)*len(arches) {
@@ -137,7 +137,7 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 				if !ok || m.Schema != 1 || m.Version != version || m.Platform != platform || m.Arch != arch || m.Name != source.Name || m.Size != source.Size || "sha256:"+m.SHA256 != source.Digest || m.URL != source.URL || m.Runtime.Version != index.Node || m.Runtime.Name != nodeName || m.Runtime.URL != "https://nodejs.org/dist/v"+index.Node+"/"+nodeName || !hashRE.MatchString(m.Runtime.SHA256) {
 					return nil, fail("invalid_release")
 				}
-				if version == isolatedVersion {
+				if isolatedRelease(version) {
 					want := isolatedSHA256
 					if platform == "win32" {
 						want = isolatedWindowsSHA256
@@ -149,8 +149,8 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 			}
 		}
 	}
-	// The exact RC7.1 runtime applies at capability discovery and execution.
-	if version == isolatedVersion && (index.Node != isolatedNode || selected.Version != version) {
+	// The exact RC7.1/RC7.2 runtime applies at capability discovery and execution.
+	if isolatedRelease(version) && (index.Node != isolatedNode || selected.Version != version) {
 		return nil, fail("invalid_release")
 	}
 	data, err = load(source.Name, maxSource)
@@ -175,8 +175,8 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 			}
 			// Exact marker, no arbitrary command or entry-point field.
 			marker := `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"uninstallPreservesData":true}`
-			if version == isolatedVersion {
-				marker = `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"freshOnly":"1.1.0-rc.7.1"}`
+			if isolatedRelease(version) {
+				marker = `{"schemaVersion":1,"protocol":"siaas.personal.first-party-m2","platforms":["linux-x64"],"installOnly":true,"freshOnly":"` + version + `"}`
 			}
 			compatible = string(bytes.TrimSpace(b)) == marker && s.Platform == "linux" && s.Arch == "x64"
 		}

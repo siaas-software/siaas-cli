@@ -15,6 +15,7 @@ func TestParseAccepted(t *testing.T) {
 		{[]string{"install", "personal"}, Request{Command: "install", Product: "personal", Channel: "stable"}},
 		{[]string{"install", "personal", "--rc"}, Request{Command: "install", Product: "personal", Channel: "candidate"}},
 		{[]string{"install", "personal", "--version", "1.1.0-rc.7.1"}, Request{Command: "install", Product: "personal", Channel: "candidate", Version: "1.1.0-rc.7.1"}},
+		{[]string{"install", "personal", "--version", "1.1.0-rc.7.2"}, Request{Command: "install", Product: "personal", Channel: "candidate", Version: "1.1.0-rc.7.2"}},
 		{[]string{"install", "personal", "--version", "1.1.0-rc.3"}, Request{Command: "install", Product: "personal", Channel: "candidate", Version: "1.1.0-rc.3"}},
 		{[]string{"install", "personal", "--version", "1.0.0", "--dry-run"}, Request{Command: "install", Product: "personal", Channel: "stable", Version: "1.0.0", DryRun: true}},
 		{[]string{"install", "personal", "--check"}, Request{Command: "install", Product: "personal", Channel: "stable", Check: true}},
