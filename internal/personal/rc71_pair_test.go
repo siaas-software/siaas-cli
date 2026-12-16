@@ -24,6 +24,9 @@ func TestRC71LocalPair(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "SIAAS-Personal-"+rc72Version+"-source.zip")); err == nil {
 		version = rc72Version
 	}
+	if _, err := os.Stat(filepath.Join(dir, "SIAAS-Personal-"+rc721Version+"-source.zip")); err == nil {
+		version = rc721Version
+	}
 	c, content, releases := fixtures(t, version)
 	r := releases[0]
 	r.Assets = nil

@@ -112,8 +112,8 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		var nonce [32]byte
 		rand.Read(nonce[:])
 		attempt = hex.EncodeToString(nonce[:])
-	} else if filepath.Base(root) == isolatedLeaf || filepath.Base(root) == ".siaas-personal-"+rc72Version {
-		return fmt.Errorf("RC7.1/RC7.2 transitions are unavailable")
+	} else if filepath.Base(root) == isolatedLeaf || filepath.Base(root) == ".siaas-personal-"+rc72Version || filepath.Base(root) == ".siaas-personal-"+rc721Version {
+		return fmt.Errorf("RC7.1/RC7.2/RC7.2.1 transitions are unavailable")
 	}
 	ownerFile := filepath.Join(root, "cli-owner.json")
 	var owner ownership
@@ -196,7 +196,7 @@ func (c *Client) Execute(ctx context.Context, command string, r *Report, root st
 		}
 	}
 	if isolatedRelease(current.Version) {
-		return fmt.Errorf("RC7.1/RC7.2 cannot transition")
+		return fmt.Errorf("RC7.1/RC7.2/RC7.2.1 cannot transition")
 	}
 	if command == "update" && !active {
 		return fmt.Errorf("no managed installation to update")

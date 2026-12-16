@@ -11,7 +11,7 @@ import (
 
 var ErrInvalidRequest = errors.New("invalid product command or option; see siaas --help")
 
-// The public release convention accepts stable x.y.z and candidate x.y.z-rc.N or x.y.z-rc.N.M.
+// The public release convention accepts stable x.y.z and candidate x.y.z-rc.N or x.y.z-rc.N.M, plus the exact RC7.2.1 patch.
 // This validates syntax, not whether any release actually exists or is trusted.
 var versionPattern = regexp.MustCompile("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-rc\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?)?$")
 
@@ -53,7 +53,7 @@ func Parse(args []string) (Request, error) {
 				return Request{}, ErrInvalidRequest
 			}
 			i++
-			if len(args[i]) > 80 || !versionPattern.MatchString(args[i]) {
+			if len(args[i]) > 80 || (args[i] != "1.1.0-rc.7.2.1" && !versionPattern.MatchString(args[i])) {
 				return Request{}, ErrInvalidRequest
 			}
 			r.Version = args[i]

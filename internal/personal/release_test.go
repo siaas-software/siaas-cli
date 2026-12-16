@@ -328,7 +328,7 @@ func TestCancellationAndBounds(t *testing.T) {
 }
 
 func TestMaintenanceCandidateOrder(t *testing.T) {
-	versions := []string{"1.1.0-rc.7", "1.1.0-rc.7.0", "1.1.0-rc.7.1", "1.1.0-rc.7.10", "1.1.0-rc.8", "1.1.0"}
+	versions := []string{"1.1.0-rc.7", "1.1.0-rc.7.0", "1.1.0-rc.7.1", rc72Version, rc721Version, "1.1.0-rc.7.10", "1.1.0-rc.8", "1.1.0"}
 	for i, v := range versions {
 		if !validVersion(v) {
 			t.Fatalf("Valid candidate rejected: %s", v)
@@ -342,7 +342,7 @@ func TestMaintenanceCandidateOrder(t *testing.T) {
 }
 
 func TestFreshRuntimeAdmission(t *testing.T) {
-	for _, version := range []string{isolatedVersion, rc72Version} {
+	for _, version := range []string{isolatedVersion, rc72Version, rc721Version} {
 		t.Run(version, func(t *testing.T) { checkFreshRuntime(t, version) })
 	}
 }
