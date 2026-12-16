@@ -1,6 +1,6 @@
 # Personal RC7.2 compatibility candidate
 
-This source change extends CLI v0.2.2 (eea4970bb98a650ba0bce66335ed119ebde4b3bb). The published v0.2.2 remains the companion for Personal RC7.1. Do not use that binary for RC7.2. A separately versioned and qualified CLI release needs maintainer approval before distribution.
+CLI v0.2.3 extends v0.2.2 (eea4970bb98a650ba0bce66335ed119ebde4b3bb). The published v0.2.2 remains the companion for Personal RC7.1. Do not use that binary for RC7.2. Distribution of v0.2.3 requires qualification and explicit maintainer approval. Keep the published v0.2.2 assets unchanged.
 
 The candidate verifies the two source manifests and requires an exact version match for the fresh-only marker. Only fresh Ubuntu 22.04 x64 installation is eligible. Windows verification is read-only. The two versions have separate roots and owner records. The presence of either root, even a partial installation, blocks unversioned candidate removal. Preserve every partial root for manual review. There is no update, retry or recovery path.
 
