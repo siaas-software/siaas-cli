@@ -149,7 +149,7 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 			}
 		}
 	}
-	// The exact RC7.1/RC7.2 runtime applies at capability discovery and execution.
+	// The exact RC7.1/RC7.2/RC7.2.1 runtime applies at capability discovery and execution.
 	if isolatedRelease(version) && (index.Node != isolatedNode || selected.Version != version) {
 		return nil, fail("invalid_release")
 	}

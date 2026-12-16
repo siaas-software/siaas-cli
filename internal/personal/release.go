@@ -26,7 +26,7 @@ const releaseBase = "https://github.com/" + repository + "/releases/"
 const maxMetadata = 4 << 20
 const maxSource = 150_000_000
 
-var versionRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?)?$`)
+var versionRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?)?)?$`)
 var hashRE = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var commitRE = regexp.MustCompile(`^[a-f0-9]{40}$`)
 
@@ -241,7 +241,14 @@ func decode(data []byte, value any, closed bool) error {
 	return nil
 }
 
-func validVersion(v string) bool { return len(v) <= 80 && versionRE.MatchString(v) }
+func validVersion(v string) bool {
+	if len(v) > 80 {
+		return false
+	}
+	parts := versionRE.FindStringSubmatch(v)
+	// Only the reviewed patch can use a third numeric RC component.
+	return parts != nil && (parts[6] == "" || v == rc721Version)
+}
 func newer(a, b string) bool {
 	x, y := versionRE.FindStringSubmatch(a), versionRE.FindStringSubmatch(b)
 	for i := 1; i <= 3; i++ {
@@ -255,7 +262,7 @@ func newer(a, b string) bool {
 	if x[4] == "" || y[4] == "" {
 		return x[4] == "" && y[4] != ""
 	}
-	for i := 4; i <= 5; i++ {
+	for i := 4; i <= 6; i++ {
 		if len(x[i]) != len(y[i]) {
 			return len(x[i]) > len(y[i])
 		}

@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const Version = "0.2.3"
+const Version = "0.2.4"
 
 //go:embed NOTICE.txt
 var runtimeNotice string

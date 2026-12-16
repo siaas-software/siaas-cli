@@ -15,9 +15,10 @@ import (
 
 const isolatedVersion = "1.1.0-rc.7.1"
 const rc72Version = "1.1.0-rc.7.2"
+const rc721Version = "1.1.0-rc.7.2.1"
 
 func isolatedRelease(version string) bool {
-	return version == isolatedVersion || version == rc72Version
+	return version == isolatedVersion || version == rc72Version || version == rc721Version
 }
 
 const isolatedNode = "24.24.0"
@@ -66,9 +67,9 @@ func candidateRemovalRoot() (string, error) {
 		return "", fmt.Errorf("unsafe account home")
 	}
 	// Uninstall has no version selector. Partial roots and dangling links count.
-	for _, leaf := range []string{isolatedLeaf, ".siaas-personal-" + rc72Version} {
+	for _, leaf := range []string{isolatedLeaf, ".siaas-personal-" + rc72Version, ".siaas-personal-" + rc721Version} {
 		if _, err := os.Lstat(filepath.Join(u.HomeDir, leaf)); !os.IsNotExist(err) {
-			return "", fmt.Errorf("ambiguous candidate uninstall; preserve both installations for manual recovery")
+			return "", fmt.Errorf("ambiguous candidate uninstall; preserve all installations for manual recovery")
 		}
 	}
 	root := channelRoot(u.HomeDir, "candidate")
@@ -87,7 +88,7 @@ func ReleaseRoot(channel, version string) (string, error) {
 	}
 	u, err := user.Current()
 	if err != nil || channel != "candidate" || os.Getenv("HOME") != u.HomeDir || os.Getenv("SIAAS_INSTALL_DIR") != "" || os.Getenv("SIAAS_DATA_DIR") != "" {
-		return "", fmt.Errorf("RC7.1/RC7.2 requires the original user home without overrides")
+		return "", fmt.Errorf("RC7.1/RC7.2/RC7.2.1 requires the original user home without overrides")
 	}
 	return filepath.Join(u.HomeDir, ".siaas-personal-"+version), nil
 }
@@ -110,7 +111,7 @@ func ubuntu2204(text string) bool {
 func requireRC71LinuxDesktop() error {
 	raw, err := os.ReadFile("/etc/os-release")
 	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" || err != nil || !ubuntu2204(string(raw)) {
-		return fmt.Errorf("RC7.1/RC7.2 Linux desktop requires Ubuntu 22.04 x64 with a working Chromium sandbox")
+		return fmt.Errorf("RC7.1/RC7.2/RC7.2.1 Linux desktop requires Ubuntu 22.04 x64 with a working Chromium sandbox")
 	}
 	return nil
 }
@@ -127,7 +128,7 @@ func freshTarget(command string, r *Report, root string) error {
 		spec.SHA256 != hex.EncodeToString(digest[:]) || spec.Size != int64(len(r.source)) ||
 		spec.Runtime.Name != isolatedArchive || spec.Runtime.URL != "https://nodejs.org/dist/v"+isolatedNode+"/"+isolatedArchive ||
 		spec.Runtime.SHA256 != isolatedSHA256 {
-		return fmt.Errorf("fresh RC7.1/RC7.2 only; reviewed migration compatibility is required")
+		return fmt.Errorf("fresh RC7.1/RC7.2/RC7.2.1 only; reviewed migration compatibility is required")
 	}
 	if _, err := os.Lstat(root); !os.IsNotExist(err) {
 		return fmt.Errorf("existing installation or interrupted attempt; recovery required")

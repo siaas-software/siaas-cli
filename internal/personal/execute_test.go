@@ -347,3 +347,30 @@ func TestRC72SeparateHomeAndNoTransition(t *testing.T) {
 		}
 	}
 }
+
+func TestRC721SeparateHomeAndNoTransition(t *testing.T) {
+	current, err := ReleaseRoot("candidate", rc721Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior, err := ReleaseRoot("candidate", rc72Version)
+	if err != nil || current == prior || filepath.Base(current) != ".siaas-personal-1.1.0-rc.7.2.1" {
+		t.Fatal("candidate roots are not isolated")
+	}
+	if _, err := ReleaseRoot("stable", rc721Version); err == nil {
+		t.Fatal("stable accepted")
+	}
+	for _, cmd := range []string{"install", "update", "uninstall"} {
+		root := filepath.Join(t.TempDir(), filepath.Base(current))
+		if err := os.Mkdir(root, 0700); err != nil {
+			t.Fatal(err)
+		}
+		report := &Report{Version: rc721Version, Channel: "candidate", Compatible: true, source: []byte("invalid")}
+		if NewClient().Execute(context.Background(), cmd, report, root, io.Discard) == nil {
+			t.Fatal("accepted", cmd)
+		}
+		if names, err := os.ReadDir(root); err != nil || len(names) != 0 {
+			t.Fatal("changed root", cmd)
+		}
+	}
+}

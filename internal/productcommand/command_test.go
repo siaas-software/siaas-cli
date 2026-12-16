@@ -16,6 +16,7 @@ func TestParseAccepted(t *testing.T) {
 		{[]string{"install", "personal", "--rc"}, Request{Command: "install", Product: "personal", Channel: "candidate"}},
 		{[]string{"install", "personal", "--version", "1.1.0-rc.7.1"}, Request{Command: "install", Product: "personal", Channel: "candidate", Version: "1.1.0-rc.7.1"}},
 		{[]string{"install", "personal", "--version", "1.1.0-rc.7.2"}, Request{Command: "install", Product: "personal", Channel: "candidate", Version: "1.1.0-rc.7.2"}},
+		{[]string{"install", "personal", "--version", "1.1.0-rc.7.2.1"}, Request{Command: "install", Product: "personal", Channel: "candidate", Version: "1.1.0-rc.7.2.1"}},
 		{[]string{"install", "personal", "--version", "1.1.0-rc.3"}, Request{Command: "install", Product: "personal", Channel: "candidate", Version: "1.1.0-rc.3"}},
 		{[]string{"install", "personal", "--version", "1.0.0", "--dry-run"}, Request{Command: "install", Product: "personal", Channel: "stable", Version: "1.0.0", DryRun: true}},
 		{[]string{"install", "personal", "--check"}, Request{Command: "install", Product: "personal", Channel: "stable", Check: true}},
@@ -34,7 +35,7 @@ func TestParseAccepted(t *testing.T) {
 
 func TestParseRejectsUnsafeAndAmbiguous(t *testing.T) {
 	cases := [][]string{
-		nil, {"uninstall", "personal", "--purge"}, {"install", "personal", "--check", "--yes"}, {"install", "personal", "--check", "--dry-run"}, {"install", "personal", "--version", strings.Repeat("1", 81) + ".0.0"}, {"install"}, {"install", "other"}, {"unknown", "personal"},
+		nil, {"install", "personal", "--version", "1.1.0-rc.7.2.2"}, {"uninstall", "personal", "--purge"}, {"install", "personal", "--check", "--yes"}, {"install", "personal", "--check", "--dry-run"}, {"install", "personal", "--version", strings.Repeat("1", 81) + ".0.0"}, {"install"}, {"install", "other"}, {"unknown", "personal"},
 		{"install", "personal", "--version"}, {"install", "personal", "--version", "1.0.0", "--version", "2.0.0"},
 		{"install", "personal", "--version", "1.0.0", "--rc"},
 		{"install", "personal", "--rc", "--version", "1.1.0-rc.3"},
