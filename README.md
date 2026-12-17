@@ -1,5 +1,9 @@
 # SIAAS CLI
 
+**Unpublished CLI 0.2.5 candidate · Personal RC8.** This branch adds [isolated RC8 admission](docs/rc8-compatibility.md). The published 0.2.4 installers below do not support RC8.
+
+**Candidata CLI 0.2.5 non pubblicata · Personal RC8.** Questo ramo aggiunge il [supporto isolato per RC8](docs/rc8-compatibility.md). Gli installer pubblicati della 0.2.4 riportati sotto non supportano RC8.
+
 **Personal RC7.2.1 · isolated testing from source.** CLI 0.2.4 adds the [RC7.2.1 contract](docs/rc721-compatibility.md) and retains RC7.1 and RC7.2 support. CLI 0.2.3 cannot select RC7.2.1. Use RC7.2.1 only after integrated qualification and verified publication of both products.
 
 Personal supports fresh managed installations on Windows x64 (PowerShell) and Ubuntu 22.04 x64 glibc (Bash) with a working Chromium sandbox. The CLI installs Personal only on that Ubuntu target. On Windows it can verify manifests only. Manifest verification does not qualify the desktop host. Ubuntu 24.04, other Linux distributions, macOS, Arm64 and standalone Personal packages are excluded.

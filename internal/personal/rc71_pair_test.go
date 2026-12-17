@@ -6,12 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-// Use the complete verified output of Personal release:verify-source. Only the
-// GitHub envelope is synthetic. Read all artifact bytes, including SHA256SUMS.txt,
-// from disk and keep the transport offline. Never install or run the ZIP.
+// Use verified local output of Personal release:verify-source. The GitHub
+// envelope is synthetic. The test only reads bytes, never installing or
+// running the ZIP. Release notes are not admission inputs.
 func TestRC71LocalPair(t *testing.T) {
 	dir, sha := os.Getenv("SIAAS_TEST_PERSONAL_DIR"), os.Getenv("SIAAS_TEST_PERSONAL_SHA")
 	if dir == "" && sha == "" {
@@ -20,20 +21,30 @@ func TestRC71LocalPair(t *testing.T) {
 	if !filepath.IsAbs(dir) || len(sha) != 40 {
 		t.Fatal("expected absolute directory and full Personal commit")
 	}
-	version := isolatedVersion
-	if _, err := os.Stat(filepath.Join(dir, "SIAAS-Personal-"+rc72Version+"-source.zip")); err == nil {
-		version = rc72Version
-	}
-	if _, err := os.Stat(filepath.Join(dir, "SIAAS-Personal-"+rc721Version+"-source.zip")); err == nil {
-		version = rc721Version
-	}
-	c, content, releases := fixtures(t, version)
-	r := releases[0]
-	r.Assets = nil
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 12 {
 		t.Fatalf("expected 12 artifacts: %v", err)
 	}
+	var version string
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasSuffix(name, "-source.zip") {
+			continue
+		}
+		prefix, ok := strings.CutPrefix(name, "SIAAS-Personal-")
+		v := strings.TrimSuffix(prefix, "-source.zip")
+		if version != "" || !ok || !isolatedRelease(v) {
+			t.Fatalf("ambiguous or unsupported source: %s", name)
+		}
+		version = v
+	}
+	if version == "" {
+		t.Fatal("missing Personal source")
+	}
+	c, content, releases := fixtures(t, version)
+	clear(content) // No fallback to synthetic assets or tag metadata.
+	r := releases[0]
+	r.Assets = nil
 	for i, entry := range entries {
 		if !entry.Type().IsRegular() {
 			t.Fatal(entry.Name())
@@ -54,9 +65,30 @@ func TestRC71LocalPair(t *testing.T) {
 		if err != nil {
 			t.Fatal(platform, err)
 		}
-		if !report.SourceVerified || report.Commit != sha || report.RuntimeProvisioned || report.Compatible != (platform == "linux") {
+		if report.Version != version || report.runtimeSpec.Version != version || report.runtimeSpec.Platform != platform ||
+			!report.SourceVerified || report.Commit != sha || report.RuntimeProvisioned || report.Compatible != (platform == "linux") {
 			t.Fatalf("unexpected pairing on %s", platform)
+		}
+		if version == rc8Version && platform == "linux" {
+			checkRC8Preflight(t, report)
 		}
 		t.Logf("%s x64: verified %s %s compatible=%v", platform, sha, report.SourceSHA256, report.Compatible)
 	}
+
+	// Prove the pair is bound to the expected tag commit and archive bytes.
+	tagURL := api + "/git/ref/tags/" + r.Tag
+	tag := content[tagURL]
+	other := strings.Repeat("a", 40)
+	if other == sha {
+		other = strings.Repeat("b", 40)
+	}
+	content[tagURL] = []byte(strings.Replace(string(tag), sha, other, 1))
+	selection := Selection{version, "candidate", "linux", "x64"}
+	_, err = c.Audit(context.Background(), selection)
+	assertCode(t, err, "integrity_error")
+	content[tagURL] = tag
+	source := content[releaseBase+"download/"+r.Tag+"/SIAAS-Personal-"+version+"-source.zip"]
+	source[len(source)/2] ^= 1
+	_, err = c.Audit(context.Background(), selection)
+	assertCode(t, err, "integrity_error")
 }

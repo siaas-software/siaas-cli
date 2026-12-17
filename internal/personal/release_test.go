@@ -342,7 +342,7 @@ func TestMaintenanceCandidateOrder(t *testing.T) {
 }
 
 func TestFreshRuntimeAdmission(t *testing.T) {
-	for _, version := range []string{isolatedVersion, rc72Version, rc721Version} {
+	for _, version := range []string{isolatedVersion, rc72Version, rc721Version, "1.1.0-rc.8"} {
 		t.Run(version, func(t *testing.T) { checkFreshRuntime(t, version) })
 	}
 }
@@ -394,6 +394,9 @@ func checkFreshRuntime(t *testing.T, version string) {
 			}
 			if err != nil || !report.Compatible || report.RuntimeVersion != tc.node || report.RuntimeProvisioned {
 				t.Fatalf("runtime admission: %+v %v", report, err)
+			}
+			if version == rc8Version {
+				checkRC8Preflight(t, report)
 			}
 			win, err := c.Audit(context.Background(), Selection{version, "candidate", "win32", "x64"})
 			if err != nil || win.Compatible || win.RuntimeProvisioned || win.Blocker != "unsupported_capability" {
