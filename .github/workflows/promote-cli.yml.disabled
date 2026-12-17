@@ -1,0 +1,259 @@
+name: One-shot SIAAS CLI 0.2.4 publication
+'on':
+  push:
+    branches: ['publication/cli-once-20261217']
+    paths: ['.github/workflows/promote-cli.yml']
+permissions: {}
+concurrency:
+  group: publish-cli-20261217
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'siaas-software/siaas-cli' && github.actor == 'davideabbatiello' && github.run_attempt == 1 && github.event.repository.private == false
+    environment: rc721-publication
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    outputs:
+      ledger: ${{ steps.transfer.outputs.ledger }}
+      rid: ${{ steps.transfer.outputs.rid }}
+    steps:
+      - name: Require exact approval and promote retained payload only
+        id: transfer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import os, json, re, subprocess as sp, hashlib, io, zipfile, tarfile, http.client
+          from pathlib import Path
+          assert __debug__
+          def sha(b):
+              return hashlib.sha256(b).hexdigest()
+
+          def envelope(archive, size, outer, inner, names, sums, container, prefix):
+              assert len(archive)==size and sha(archive)==outer
+              with zipfile.ZipFile(io.BytesIO(archive)) as z:
+                  assert z.namelist()==[container]
+                  raw=z.read(container)
+              assert sha(raw)==inner
+              with tarfile.open(fileobj=io.BytesIO(raw),mode='r:') as t:
+                  members=t.getmembers()
+                  assert len(members)==len(names)+2
+                  assert {m.name for m in members}=={'payload','receipt.txt'}|{'payload/'+n for n in names}
+                  assert all(m.isdir() if m.name=='payload' else m.isfile() for m in members)
+                  receipt=t.extractfile('receipt.txt').read().decode().splitlines()
+                  assert receipt[:len(prefix)]==prefix
+                  data={n:t.extractfile('payload/'+n).read() for n in names}
+              rows=data[sums].decode().splitlines()
+              assert sorted(rows)==sorted(sha(b)+'  '+n for n,b in data.items() if n!=sums)
+              for n,b in data.items():
+                  assert b and receipt.count(sha(b)+'  payload/'+n)==1
+                  assert receipt.count(f'payload/{n} {len(b)}'+(' bytes' if sums.endswith('.txt') else ''))==1
+              return data
+
+          repo='siaas-software/siaas-cli'
+          tag='v0.2.4'
+          source='a6f505c38ac567c9537cc0f8cc19fa79559c2840'
+          tree='05729012d5a33aa4ed3df49a40703e20850464b5'
+          branch='main'
+          personal=repo.endswith('-personal')
+          event=json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_bytes())
+          assert event['repository']['full_name']==repo and event['sender']['id']==13166191
+          assert event['ref']=='refs/heads/publication/cli-once-20261217'
+          assert not event['forced'] and not event['created'] and not event['deleted']
+          assert event['after']==os.environ['GITHUB_SHA'] and os.environ['GITHUB_RUN_ATTEMPT']=='1'
+          intent='PROMOTE v0.2.4 APPROVE-LATEST 50018095660 17098991309 f06b5789a254ff872a02f81d6e41e93d443a45163bfb81d1f43ee9216a20e484 fa8945c915031528430a2b31c02dc0be919f7f1dd2eea42cbc320569abe21b68 b7c303af0e05e22996eef86eaa60d4714791af03'
+          line=event['head_commit']['message'].strip()
+          assert line==intent and re.fullmatch(r'PROMOTE v0\.2\.4 APPROVE-LATEST [0-9]+ [0-9]+ [0-9a-f]{64} [0-9a-f]{64} [0-9a-f]{40}',line)
+          run,aid,outer,inner,workflow=line.split()[3:]
+          base='repos/'+repo+'/'
+          def api(path, body=None, method='GET', pages=False):
+              args=['gh','api',base+path,'--method',method]
+              if pages:
+                  assert method=='GET' and body is None and path.endswith('?per_page=100')
+                  result=[]
+                  while True:
+                      result.append(api(path+'&page='+str(len(result)+1)))
+                      if len(result[-1])<100:
+                          return result
+              if body is not None:
+                  args+=['--input','-']
+              return json.loads(sp.check_output(args,input=json.dumps(body).encode() if body is not None else None))
+
+          approvals=api('actions/runs/'+os.environ['GITHUB_RUN_ID']+'/approvals')
+          assert any(a['state'].lower()=='approved' and a['user']['id']==13166191 and
+                     a['comment']==('IMMUTABILITY-ENABLED ' if personal else '')+intent and any(e['name']=='rc721-publication' for e in a['environments']) for a in approvals)
+          commit=api('commits/'+event['after'])
+          assert [p['sha'] for p in commit['parents']]==[event['before']]
+          path='.github/workflows/promote-cli.yml'
+          assert [(f['filename'],f['status']) for f in commit['files']]==[(path,'added')]
+          assert api('contents/'+path+'.disabled?ref='+event['before'])['sha']==commit['files'][0]['sha']
+          staging=api('commits/'+event['before'])
+          assert [p['sha'] for p in staging['parents']]==[source]
+          assert [(f['filename'],f['status']) for f in staging['files']]==[(path+'.disabled','added')]
+          q=api('actions/runs/'+run)
+          assert q['head_sha']==workflow and q['run_attempt']==1 and q['conclusion']=='success'
+          assert q['head_branch']=='qualification/cli024-canonical-20261217' and q['path']=='.github/workflows/cli024-canonical.yml'
+          assert q['event']=='push' and q['actor']['id']==13166191 and q['head_repository']['full_name']==repo
+          jobs=api('actions/runs/'+run+'/jobs?per_page=100')
+          assert jobs['total_count']==2 and sorted(j['name'] for j in jobs['jobs'])==sorted(['assemble', 'windows-path'])
+          assert all(j['conclusion']=='success' for j in jobs['jobs'])
+          artifact=api('actions/artifacts/'+aid)
+          assert not artifact['expired'] and artifact['digest']=='sha256:'+outer
+          assert artifact['name']=='rc721-cli-canonical' and artifact['workflow_run']['id']==int(run)
+          assert artifact['workflow_run']['head_sha']==workflow
+          assert artifact['size_in_bytes']==18141545
+          archive=sp.check_output(['gh','api',base+'actions/artifacts/'+aid+'/zip'])
+          names=set('GO-LICENSE.txt LICENSE README.md RELEASE_NOTES.md SHA256SUMS cli-release-v1.txt install.ps1 install.sh'.split())
+          targets={(o,a) for o in ('linux','darwin','windows') for a in ('amd64','arm64')}
+          def binary(o,a):
+              return f'siaas-cli_0.2.4_{o}_{a}'+('.exe' if o=='windows' else '')
+          names.update(binary(o,a) for o,a in targets)
+          data=envelope(archive,18141545,outer,inner,names,'SHA256SUMS','cli.tar',[' '.join([source,tree,workflow,run])])
+          assert artifact['size_in_bytes']==18141545
+          assert sha(data['SHA256SUMS'])=='cf1cee78f9e5e3d5423bdc97171021391ee932c715a124e3446414045101b39c'
+          rows=data['cli-release-v1.txt'].decode().splitlines()
+          assert rows[0]=='siaas-cli-release-v1 0.2.4'
+          for row in rows[1:]:
+              o,a,n,h,s=row.split()
+              targets.remove((o,a))
+              assert n==binary(o,a) and sha(data[n])==h and len(data[n])==int(s)
+          assert not targets
+          ledger={n:[len(b),'sha256:'+sha(b)] for n,b in data.items()}
+          assert ledger=={'GO-LICENSE.txt': [1453, 'sha256:911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad'], 'LICENSE': [1074, 'sha256:5258a7fc8297d6e728c4649e8e20679ceea811326633a03c8b098a25e8459d4e'], 'README.md': [24657, 'sha256:851c85590363677cff3dd2fbb868aa1cac1cd41d3f85cbe1aa093cda0242457a'], 'RELEASE_NOTES.md': [2974, 'sha256:c1d14b89b915d9720a7e0399a3b37112619e419e2b266a56033ca509aa0d5062'], 'SHA256SUMS': [1132, 'sha256:cf1cee78f9e5e3d5423bdc97171021391ee932c715a124e3446414045101b39c'], 'cli-release-v1.txt': [725, 'sha256:dd434cc92569f28cda179ca5dbc2fb17c74f12aedcc345f68a2e84dedb46e39a'], 'install.ps1': [18206, 'sha256:11ba92e231d16c35408c3178ef502aaaf8a070f2a6aa14bb50482278c16129a9'], 'install.sh': [10528, 'sha256:a956f0dd40afe8e71c4efc93e3cb447e0e818d679d92e13be9d4201a34b47b3c'], 'siaas-cli_0.2.4_darwin_amd64': [7413264, 'sha256:c1847d37a1451dfb8d02eac2f0806ce563513f5949c2121fafadcd6af20a26a1'], 'siaas-cli_0.2.4_darwin_arm64': [6859858, 'sha256:a51a0a0638c23493fa55761cf6b0be64a891f82c52e6484b3559287b4666bbd6'], 'siaas-cli_0.2.4_linux_amd64': [7503996, 'sha256:030ed13ae2befe4684dab86031eca1f3886fd52f224052679994ea16a4a5cd84'], 'siaas-cli_0.2.4_linux_arm64': [6684796, 'sha256:ae8afc07d56dbe9d059758498d534a401f89974338d912c12069e4b187d3d8b3'], 'siaas-cli_0.2.4_windows_amd64.exe': [7454208, 'sha256:1d1d1119d53c534db7715389ead6c212234e54a2ceea242cec64b63e72ae33ed'], 'siaas-cli_0.2.4_windows_arm64.exe': [6767616, 'sha256:0fb038c3bc80fa98fa9bb8f6d610445bcb4c675b4c72cf87b8923a30a5943ec9']}
+          print(json.dumps(ledger,sort_keys=True),flush=True)
+
+          def public(product,path):
+              url='https://api.github.com/repos/siaas-software/siaas-'+product+'/'+path
+              return json.loads(sp.check_output(['curl','-fsS','--retry','3',url]))
+          def paired():
+              assert public('personal','git/ref/heads/release/1.1.0-rc.7.2.1')['object']['sha']=='67d1c9f930c4a2d474cc9e89fbaae981f2d6efee'
+              assert public('cli','git/ref/heads/main')['object']['sha']=='a6f505c38ac567c9537cc0f8cc19fa79559c2840'
+              assert public('personal','releases/latest')['id']==421455029
+              previous=public('personal','releases/485029426')
+              assert previous['tag_name']=='v1.1.0-rc.7.2' and previous['immutable'] and previous['prerelease'] and not previous['draft']
+              for product,number,commit,attempt in [('cli',49846458271,'8e82c2f0f7dd78eb6e1d9f24dcdb709c4dd3b0aa',3),('personal',49906165782,'9456b7863d97b4f4da0ae5a1c2dd3308d831e33f',1),('cli',50018095660,'b7c303af0e05e22996eef86eaa60d4714791af03',1)]:
+                  receipt=public(product,'actions/runs/'+str(number))
+                  assert receipt['head_sha']==commit and receipt['conclusion']=='success' and receipt['run_attempt']==attempt
+              other=public('personal','actions/artifacts/17048557730')
+              assert not other['expired'] and other['digest']=='sha256:a022f04edd4e1bcfd04c4617ac732e64a0f5453cd94127cea821d0dfd6db6b39' and other['workflow_run']['id']==49906165782
+          paired()
+
+          def preflight():
+              head=api('commits/'+api('git/ref/heads/'+branch)['object']['sha'])
+              assert head['sha']==source and head['commit']['tree']['sha']==tree
+              assert api('releases/latest')['id']==485017939
+              assert not api('git/matching-refs/tags/'+tag)
+              if personal:
+                  old=api('releases/485029426')
+                  assert old['tag_name']=='v1.1.0-rc.7.2' and old['immutable'] and not old['draft']
+
+          preflight()
+          assert all(x['tag_name']!=tag for page in api('releases?per_page=100',pages=True) for x in page)
+          meta=dict(tag_name=tag,target_commitish=source,name='SIAAS CLI 0.2.4',body=data['RELEASE_NOTES.md'].decode(),
+                    prerelease=personal,draft=True,make_latest='false')
+          draft=api('releases',meta,'POST')
+          rid=draft['id']
+          print('Draft',rid,flush=True)
+          def verify_release(d,drafting):
+              assert d['id']==rid and d['draft'] is drafting
+              assert all(d[k]==meta[k] for k in ('tag_name','target_commitish','prerelease','name','body'))
+          def verify_asset(a,n):
+              assert a['name']==n and a['state']=='uploaded' and [a['size'],a['digest']]==ledger[n]
+          verify_release(draft,True)
+          assert not draft['assets']
+          endpoint='releases/'+str(rid)
+          ids={}
+          for n,b in sorted(data.items(),key=lambda x:(not x[0].startswith('SHA256SUMS'),x[0])):
+              h=http.client.HTTPSConnection('uploads.github.com',timeout=120)
+              h.request('POST','/'+base+endpoint+'/assets?name='+n,b,{'Authorization':'Bearer '+os.environ['GH_TOKEN'],
+                        'User-Agent':'siaas-release','Content-Type':'application/octet-stream'})
+              response=h.getresponse()
+              assert response.status==201, (n,response.status)
+              a=json.loads(response.read())
+              h.close()
+              verify_asset(a,n)
+              ids[n]=a['id']
+              assert sp.check_output(['gh','api',base+'releases/assets/'+str(a['id']),'-H','Accept: application/octet-stream'])==b
+              print(n,a['id'],a['digest'],flush=True)
+          preflight()
+          d=api(endpoint)
+          verify_release(d,True)
+          assert sorted(a['name'] for a in d['assets'])==sorted(ledger)
+          for a in d['assets']:
+              verify_asset(a,a['name'])
+              assert ids[a['name']]==a['id']
+          paired()
+          published=api(endpoint,dict(draft=False,prerelease=personal,make_latest='false' if personal else 'true'),'PATCH')
+          print('Published, verification pending',rid,flush=True)
+          verify_release(published,False)
+          if personal and not published.get('immutable'):
+              assert api(endpoint)['immutable']
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              print('ledger='+json.dumps({n:[ids[n]]+v for n,v in ledger.items()}),file=f)
+              print('rid='+str(rid),file=f)
+
+  anonymous:
+    needs: publish
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Resolve public tag, flags and every anonymous download
+        env:
+          LEDGER: ${{ needs.publish.outputs.ledger }}
+          RID: ${{ needs.publish.outputs.rid }}
+        shell: python
+        run: |
+          import json, os, hashlib, subprocess
+          from pathlib import Path
+          repo='siaas-software/siaas-cli'
+          tag='v0.2.4'
+          rid=int(os.environ['RID'])
+          ledger=json.loads(os.environ['LEDGER'])
+          def read(url):
+              return subprocess.check_output(['curl','--proto','=https','--proto-redir','=https','-fsSL','--retry','4','--retry-all-errors',url])
+          def api(p):
+              return json.loads(read('https://api.github.com/repos/'+repo+'/'+p))
+          d=api('releases/tags/'+tag)
+          assert d['id']==rid and d['tag_name']==tag and not d['draft'] and d['prerelease'] is False
+          assert api('releases/latest')['id']==(421455029 if False else rid)
+          if False:
+              assert d['immutable'] and api('releases/485029426')['immutable']
+          print("Release immutability",d['immutable'])
+          ref=api('git/ref/tags/'+tag)
+          assert ref['ref']=='refs/tags/'+tag
+          target=ref['object']
+          for i in range(4):
+              if target['type']!='tag':
+                  break
+              target=api('git/tags/'+target['sha'])['object']
+          assert target['type']=='commit' and target['sha']=='a6f505c38ac567c9537cc0f8cc19fa79559c2840'
+          assert sorted(a['name'] for a in d['assets'])==sorted(ledger)
+          Path('verified').mkdir()
+          for a in d['assets']:
+              name=a['name']
+              url=f'https://github.com/{repo}/releases/download/{tag}/{name}'
+              assert a['browser_download_url']==url and a['state']=='uploaded'
+              b=read(url)
+              assert [a['id'],len(b),'sha256:'+hashlib.sha256(b).hexdigest()]==ledger[name]==[a['id'],a['size'],a['digest']]
+              Path('verified',name).write_bytes(b)
+              print(name,*ledger[name])
+
+      - name: Verify published cli
+        shell: bash
+        env:
+          TZ: UTC
+        run: |
+          set -euo pipefail
+          git init -q accepted
+          git -C accepted fetch --no-tags --depth=1 https://github.com/siaas-software/siaas-cli.git refs/tags/v0.2.4
+          git -C accepted checkout --detach 'FETCH_HEAD^{commit}'
+          test "$(git -C accepted rev-parse HEAD)" = a6f505c38ac567c9537cc0f8cc19fa79559c2840
+          test "$(git -C accepted rev-parse 'HEAD^{tree}')" = 05729012d5a33aa4ed3df49a40703e20850464b5
+          (cd verified && sha256sum --strict -c SHA256SUMS)
+          bash verified/install.sh --install-dir "$RUNNER_TEMP/anonymous-bin"
+          cmp "$RUNNER_TEMP/anonymous-bin/siaas" verified/siaas-cli_0.2.4_linux_amd64
+          test "$("$RUNNER_TEMP/anonymous-bin/siaas" --version)" = 'siaas 0.2.4'
