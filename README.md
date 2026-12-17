@@ -213,7 +213,7 @@ Linux x64 installation, repeat installation, RC4 → RC5 update, refusal of down
 
 ## Develop and validate locally
 
-Use the Go version in [.go-version](.go-version), currently **1.27.3**. There are
+Use the Go version in [.go-version](.go-version), currently **1.27.5**. There are
 no third-party Go modules and no package installation step. Bash and standard
 Unix utilities are needed for Unix installer tests. Windows installer tests use
 Windows PowerShell 5.1 on Windows. The owner-authorized
@@ -228,7 +228,7 @@ go test -count=1 -timeout=8m ./...
 go vet ./...
 bash -n install.sh
 go run ./tools/build
-./dist/siaas-cli_0.2.4_linux_amd64 --version --json
+./dist/siaas-cli_0.2.5_linux_amd64 --version --json
 ```
 
 Select the filename matching the build host. On Windows PowerShell:
@@ -241,7 +241,7 @@ $env:GOTELEMETRY='off'
 go test -count=1 -timeout=8m ./...
 go vet ./...
 go run ./tools/build
-.\dist\siaas-cli_0.2.4_windows_amd64.exe --version --json
+.\dist\siaas-cli_0.2.5_windows_amd64.exe --version --json
 ```
 
 Tests use temporary directories, a built CLI executable and local release fixtures.

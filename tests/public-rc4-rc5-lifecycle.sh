@@ -3,7 +3,7 @@
 set -euo pipefail
 test "$(id -u)" -ne 0
 test "$(go env GOHOSTOS)/$(go env GOHOSTARCH)" = linux/amd64
-test "$(go version | cut -d ' ' -f 3)" = go1.27.3
+test "$(go version | cut -d ' ' -f 3)" = "go$(<.go-version)"
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 go build -o "$root/siaas" ./cmd/siaas
