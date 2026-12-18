@@ -3,7 +3,7 @@
 set -euo pipefail
 test "$(id -u)" -ne 0
 test "$(go env GOHOSTOS)/$(go env GOHOSTARCH)" = linux/amd64
-test "$(go version | cut -d ' ' -f 3)" = go1.27.3
+test "$(go version | cut -d ' ' -f 3)" = "go$(<.go-version)"
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
 go build -o "$root/siaas" ./cmd/siaas
@@ -29,7 +29,7 @@ receipt() {
   python3 - "$root/$1.json" "$2" "$3" <<'PY'
 import json, sys
 with open(sys.argv[1]) as f: r=json.load(f)
-assert r["ok"] and r["version"]=="0.2.4"
+assert r["ok"] and r["version"]=="0.2.5"
 p=r["personal"]
 if sys.argv[2]=="check":
     assert p["sourceVerified"] and p["compatible"] and p["immutable"] and "operation" not in p

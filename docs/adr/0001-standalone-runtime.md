@@ -42,7 +42,8 @@ artifact size**. Bun/Rust binaries were not produced or measured.
 
 ## Build and distribution
 
-Pin Go 1.27.3 in `.go-version` and `go.mod`. The developer build tool verifies its
+The original M1 decision pinned Go 1.27.3. As of 2026-12-17, CLI 0.2.5 uses
+Go 1.27.5 in `.go-version` and `go.mod`. The developer build tool verifies its
 running compiler version. Disable cgo and automatic toolchain/module downloads;
 use trimpath, omit VCS metadata and remove build IDs/debug tables. Do not embed
 timestamps, local paths, environment credentials or Git dirty-state into output.
