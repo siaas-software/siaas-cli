@@ -2,7 +2,11 @@
 
 Development contract for [issue #9](https://github.com/siaas-software/siaas-cli/issues/9) and [Personal #101](https://github.com/siaas-software/siaas-personal/pull/101). Proposed CLI 0.3.0 adds commands to 0.2.5. No release or upgrade is implied.
 
-Use a separately installed Personal 1.1.0-rc.9 x64 with an initialized profile. Enable the server and approve clients in Personal Settings. Stop the desktop owner before starting headless mode. The RC9 graphical controls and native acceptance remain pending.
+Use a separately installed Personal 1.1.0-rc.9 x64 with an initialized profile. Enable the server and approve clients in Personal Settings. Stop the desktop owner before starting headless mode. Settings administration is implemented and maintainer visual acceptance remains approved. Windows 11 and Ubuntu 22.04 native qualification, targeted independent review and integrated L3 remain open.
+
+The current draft pairs with [Personal 1.1.0-rc.9](https://github.com/siaas-software/siaas-personal/commit/aa01a533ee60c46e68b023dbd347e24e271c176b) using lifecycle protocol 1. To change port, disable in Settings, save the port while disabled, then enable and start separately. The CLI cannot change this setting. Native Personal-to-Personal connections are unsupported in RC9 and planned for RC9.1.
+
+Native n8n 2.49.9 OAuth remains blocked. Only reference-enrolled read access was demonstrated. The manual enrollment fixture did not run the native callback. Keep issuer verification intact.
 
 ```sh
 siaas start personal --headless
