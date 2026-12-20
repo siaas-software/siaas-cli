@@ -18,11 +18,12 @@ const isolatedVersion = "1.1.0-rc.7.1"
 const rc72Version = "1.1.0-rc.7.2"
 const rc721Version = "1.1.0-rc.7.2.1"
 const rc8Version = "1.1.0-rc.8"
+const rc9Version = "1.1.0-rc.9"
 
 // Admission, reserved leaves and unversioned removal must agree even if
 // an interrupted attempt never wrote its ownership marker.
 func isolatedVersions() []string {
-	return []string{isolatedVersion, rc72Version, rc721Version, rc8Version}
+	return []string{isolatedVersion, rc72Version, rc721Version, rc8Version, rc9Version}
 }
 
 func isolatedRelease(version string) bool {
@@ -33,7 +34,7 @@ const isolatedNode = "24.24.0"
 const isolatedArchive = "node-v" + isolatedNode + "-linux-x64.tar.gz"
 const isolatedSHA256 = "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937"
 
-// Read-only manifest verification. Windows has no CLI lifecycle adapter.
+// Read-only manifest verification. Windows uses the direct installer.
 const isolatedWindowsSHA256 = "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
 const isolatedLeaf = ".siaas-personal-" + isolatedVersion
 
@@ -111,7 +112,7 @@ func ReleaseRoot(channel, version string) (string, error) {
 	if err != nil || channel != "candidate" || os.Getenv("HOME") != u.HomeDir || os.Getenv("SIAAS_INSTALL_DIR") != "" || os.Getenv("SIAAS_DATA_DIR") != "" {
 		return "", fmt.Errorf("isolated release requires the original user home without overrides")
 	}
-	if version == rc8Version && runtime.GOOS == "linux" {
+	if (version == rc8Version || version == rc9Version) && runtime.GOOS == "linux" {
 		if err := verifyAccountHome(u); err != nil {
 			return "", err
 		}

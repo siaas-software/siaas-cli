@@ -157,7 +157,9 @@ Mutating Personal commands verify the official first-party capability and
 require `--yes` on supported Linux x64 targets. Unsupported legacy releases or
 platforms return exit **3** (`unsupported_capability`); invalid options return
 **2**. `--yes` never bypasses verification. `--purge` is explicitly rejected.
-Other lifecycle commands remain reserved or unsupported without the required options:
+The [RC9 controller contract](docs/rc9-headless.md) describes the four local commands in the 0.3.0 development branch. They require a separate, verified RC9 installation. Published CLI 0.2.5 does not provide these controls.
+
+Other commands remain reserved or require additional options:
 
 ```text
 siaas install personal
@@ -166,15 +168,12 @@ siaas update personal
 siaas rollback personal
 siaas uninstall personal
 siaas start personal
-siaas stop personal
-siaas restart personal
-siaas status personal
 siaas doctor personal
 siaas list
 ```
 
 The supported first-party Linux x64 installation/update/uninstall commands
-do not imply availability of the reserved start/stop/rollback/doctor actions.
+do not imply availability of the reserved rollback/doctor actions.
 The [product manifest/API contract](docs/product-manifest-contract.md) remains
 reference architecture rather than a generic third-party execution adapter.
 
