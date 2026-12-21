@@ -30,6 +30,7 @@ type HeadlessStatus struct {
 	Protocol int    `json:"protocol"`
 	Version  string `json:"version"`
 	State    string `json:"state"`
+	Instance string `json:"instance"`
 }
 
 func protectedFile(home, path string, limit int64) (*os.File, error) {
@@ -113,10 +114,29 @@ func journalOK(home, root, id, digest string) bool {
 		Phase, Receipt string
 		Proof          struct{ Root, ID, Version string }
 	}
-	return json.Unmarshal(journal.Data, &state) == nil && state.Schema == 1 && state.Phase == "done" && state.Receipt == digest && state.Proof.ID == id && state.Proof.Root == root && state.Proof.Version == rc9Version
+	return json.Unmarshal(journal.Data, &state) == nil && state.Schema == 1 && state.Phase == "done" && state.Receipt == digest && state.Proof.ID == id && state.Proof.Root == root && state.Proof.Version == rc91Version
 }
 func installed(home string) (*installedRuntime, error) {
-	root := filepath.Join(home, ".siaas-personal-"+rc9Version)
+	return installedInstance(home, "primary")
+}
+
+func instanceRoot(home, instance string) (string, error) {
+	leaf := ".siaas-personal-" + rc91Version
+	switch instance {
+	case "primary":
+	case "secondary":
+		leaf += "-secondary"
+	default:
+		return "", invalidInstall
+	}
+	return filepath.Join(home, leaf), nil
+}
+
+func installedInstance(home, instance string) (*installedRuntime, error) {
+	root, err := instanceRoot(home, instance)
+	if err != nil {
+		return nil, err
+	}
 	for _, name := range []string{".operation-lock", ".cli-lock"} {
 		if _, err := os.Lstat(filepath.Join(root, name)); !os.IsNotExist(err) {
 			return nil, invalidInstall
@@ -128,23 +148,23 @@ func installed(home string) (*installedRuntime, error) {
 		Previous                      any
 		CLIManaged, InstanceProtocol  int
 		Attempt                       string
-		Binding                       struct{ Root, Version, ID string }
+		Binding                       struct{ Root, Version, ID, Instance string }
 		Runtime                       struct{ Node, Version, BinarySha256 string }
 		Headless                      struct {
 			Version           int
 			Directory, Sha256 string
 		}
 	}
-	if json.Unmarshal(data, &item) != nil || item.Version != rc9Version || item.Tag != "v"+rc9Version || item.Previous != nil ||
-		item.Profile != filepath.Join(root, "profile") || item.Binding.Root != root || item.Binding.Version != rc9Version ||
+	if json.Unmarshal(data, &item) != nil || item.Version != rc91Version || item.Tag != "v"+rc91Version || item.Previous != nil ||
+		item.Profile != filepath.Join(root, "profile") || item.Binding.Instance != instance || item.Binding.Root != root || item.Binding.Version != rc91Version ||
 		!regexp.MustCompile("^[a-f0-9-]{36}$").MatchString(item.Binding.ID) ||
-		!regexp.MustCompile(`^1\.1\.0-rc\.9-[0-9]+$`).MatchString(item.Folder) || item.Headless.Version != 1 {
+		!regexp.MustCompile(`^1\.1\.0-rc\.9\.1-[0-9]+$`).MatchString(item.Folder) || item.Headless.Version != 1 {
 		return nil, invalidInstall
 	}
 	raw := metadata(home, filepath.Join(item.Profile, ".rc71-owner.json"), 65536)
-	var owner struct{ Root, Version, ID, Digest string }
+	var owner struct{ Root, Version, ID, Digest, Instance string }
 	digest := sha256.Sum256(data)
-	if json.Unmarshal(raw, &owner) != nil || owner.ID != item.Binding.ID || owner.Version != rc9Version || owner.Root != root || owner.Digest != hex.EncodeToString(digest[:]) {
+	if json.Unmarshal(raw, &owner) != nil || owner.Instance != instance || owner.ID != item.Binding.ID || owner.Version != rc91Version || owner.Root != root || owner.Digest != hex.EncodeToString(digest[:]) {
 		return nil, invalidInstall
 	}
 	if item.CLIManaged == 0 {
@@ -152,7 +172,7 @@ func installed(home string) (*installedRuntime, error) {
 			return nil, invalidInstall
 		}
 	} else {
-		if runtime.GOOS != "linux" || item.CLIManaged != 1 || item.InstanceProtocol != 1 || !hashRE.MatchString(item.Attempt) || verifyFresh(root, data, rc9Version) != nil {
+		if runtime.GOOS != "linux" || item.CLIManaged != 1 || item.InstanceProtocol != 1 || !hashRE.MatchString(item.Attempt) || verifyFresh(root, data, rc91Version) != nil {
 			return nil, invalidInstall
 		}
 		var cli struct {
@@ -245,7 +265,14 @@ func (v *installedRuntime) invoke(verb string) string {
 }
 
 func Headless(verb string) (*HeadlessStatus, int) {
-	status := &HeadlessStatus{1, rc9Version, "unavailable"}
+	return HeadlessInstance(verb, "primary")
+}
+func HeadlessInstance(verb, instance string) (*HeadlessStatus, int) {
+	status := &HeadlessStatus{Protocol: 1, Version: rc91Version, State: "unavailable"}
+	if _, err := instanceRoot("", instance); err != nil {
+		return status, 2
+	}
+	status.Instance = instance
 	if runtime.GOARCH != "amd64" || (runtime.GOOS != "linux" && runtime.GOOS != "windows") {
 		return status, 3
 	}
@@ -253,7 +280,7 @@ func Headless(verb string) (*HeadlessStatus, int) {
 	if e != nil || !originalHome(u) || os.Getenv("SIAAS_INSTALL_DIR") != "" || os.Getenv("SIAAS_DATA_DIR") != "" || os.Getenv("SIAAS_INSTALLATION_ID") != "" {
 		return status, 4
 	}
-	v, e := installed(u.HomeDir)
+	v, e := installedInstance(u.HomeDir, instance)
 	if e != nil {
 		return status, 4
 	}

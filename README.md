@@ -157,7 +157,7 @@ Mutating Personal commands verify the official first-party capability and
 require `--yes` on supported Linux x64 targets. Unsupported legacy releases or
 platforms return exit **3** (`unsupported_capability`); invalid options return
 **2**. `--yes` never bypasses verification. `--purge` is explicitly rejected.
-The [RC9 controller contract](docs/rc9-headless.md) describes the four local commands in the 0.3.0 development branch. They require a separate, verified RC9 installation. Published CLI 0.2.5 does not provide these controls.
+The [RC9.1 controller contract](docs/rc9-headless.md) describes the four local commands in the 0.3.0 development branch. They require a separate, verified RC9.1 installation. Select a second installation with `--instance secondary`. Published CLI 0.2.5 does not provide these controls.
 
 Other commands remain reserved or require additional options:
 
