@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const Version = "0.2.5"
+const Version = "0.3.0"
 
 //go:embed NOTICE.txt
 var runtimeNotice string
@@ -37,6 +37,11 @@ First-party Personal lifecycle (Linux x64, explicit consent):
   install personal --rc --yes
   update personal --rc --yes
   uninstall personal --rc --yes
+Installed Personal RC9 only (x64, dedicated profile, enabled in Settings):
+  start personal --headless
+  status personal
+  restart personal
+  stop personal
 Checks verify immutable release identity and declared lifecycle compatibility.
 Only completed verified operations produce an installation receipt. No GUI launch,
 unrelated profile adoption or --purge is performed. Rollback is unsupported.
@@ -51,14 +56,15 @@ type Problem struct {
 	Message string `json:"message"`
 }
 type Result struct {
-	SchemaVersion int              `json:"schemaVersion"`
-	OK            bool             `json:"ok"`
-	Command       string           `json:"command"`
-	Version       string           `json:"version"`
-	Message       string           `json:"message,omitempty"`
-	RuntimeNotice string           `json:"runtimeNotice,omitempty"`
-	Error         *Problem         `json:"error,omitempty"`
-	Personal      *personal.Report `json:"personal,omitempty"`
+	SchemaVersion int                      `json:"schemaVersion"`
+	OK            bool                     `json:"ok"`
+	Command       string                   `json:"command"`
+	Version       string                   `json:"version"`
+	Message       string                   `json:"message,omitempty"`
+	RuntimeNotice string                   `json:"runtimeNotice,omitempty"`
+	Error         *Problem                 `json:"error,omitempty"`
+	Headless      *personal.HeadlessStatus `json:"headless,omitempty"`
+	Personal      *personal.Report         `json:"personal,omitempty"`
 }
 
 func Run(args []string, stdout, stderr io.Writer) int {
@@ -166,7 +172,33 @@ func runLifecycle(args []string, stdout, stderr io.Writer, audit func(context.Co
 					}
 				}
 			}
-		case "start", "stop", "restart", "status", "doctor", "list":
+		case "start", "stop", "restart", "status":
+			r.Command = rest[0]
+			if execute == nil {
+				fail(3, "not_implemented", "No installed runtime controller available.")
+				break
+			}
+			if len(rest) < 2 || rest[1] != "personal" || r.Command == "start" && (len(rest) != 3 || rest[2] != "--headless") || r.Command != "start" && len(rest) != 2 {
+				fail(2, "invalid_usage", "Invalid Personal lifecycle command. Run siaas --help.")
+				break
+			}
+			status, exit := personal.Headless(r.Command)
+			r.Headless = status
+			switch exit {
+			case 0:
+				r.Message = "Personal headless runtime: " + status.State
+			case 3:
+				fail(3, "unsupported_capability", "Personal headless requires Linux or Windows x64.")
+			case 4:
+				fail(4, "unverified_runtime", "Cannot verify the isolated Personal RC9 installation.")
+			default:
+				if status.State == "disabled" {
+					fail(5, "server_disabled", "Enable the MCP server in Personal Settings first.")
+				} else {
+					fail(5, "runtime_unavailable", "Check the installed profile, owner and MCP listener status.")
+				}
+			}
+		case "doctor", "list":
 			r.Command = rest[0] // Fixed allowlist only; never user-provided text.
 			fail(3, "not_implemented", "Product lifecycle commands are not implemented in M1. No changes were made.")
 		default:
