@@ -16,7 +16,7 @@ func TestHeadlessIntegrity(t *testing.T) {
 		t.Skip("no lifecycle")
 	}
 	home := t.TempDir()
-	root := filepath.Join(home, ".siaas-personal-"+rc9Version)
+	root := filepath.Join(home, ".siaas-personal-"+rc91Version)
 	for _, file := range []string{"current.json", ".operation-lock", ".cli-lock"} {
 		if err := os.MkdirAll(root, 0700); err != nil {
 			t.Fatal(err)
@@ -69,7 +69,7 @@ func TestHeadlessIntegrity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, phase := range []string{"ready", "done"} {
-		document, err := json.Marshal(map[string]any{"phase": phase, "receipt": d, "schema": 1, "proof": map[string]string{"root": root, "id": "synthetic", "version": rc9Version}})
+		document, err := json.Marshal(map[string]any{"phase": phase, "receipt": d, "schema": 1, "proof": map[string]string{"root": root, "id": "synthetic", "version": rc91Version}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,5 +90,31 @@ func TestHeadlessIntegrity(t *testing.T) {
 		if journalOK(home, root, "synthetic", d) {
 			t.Fatal("invalid mac")
 		}
+	}
+}
+
+func TestInstanceSelection(t *testing.T) {
+	home := t.TempDir()
+	a, e := instanceRoot(home, "primary")
+	b, err := instanceRoot(home, "secondary")
+	if e != nil || err != nil || a == b || b != a+"-secondary" || filepath.Base(a) != ".siaas-personal-1.1.0-rc.9.1" {
+		t.Fatal("roots")
+	}
+	for _, bad := range []string{"", "other", "Secondary", "../profile", b, "primary/"} {
+		if _, e := instanceRoot(home, bad); e == nil {
+			t.Fatal("unsafe selector")
+		}
+	}
+	if e := os.Mkdir(b, 0700); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := candidateRootIn(home); e == nil {
+		t.Fatal("ambiguous channel removal")
+	}
+	if _, e := installedInstance(home, "primary"); e == nil {
+		t.Fatal("implicit fallback")
+	}
+	if _, e := os.Lstat(a); !os.IsNotExist(e) {
+		t.Fatal("implicit provisioning")
 	}
 }
