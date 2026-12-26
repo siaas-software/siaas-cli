@@ -37,7 +37,8 @@ First-party Personal lifecycle (Linux x64, explicit consent):
   install personal --rc --yes
   update personal --rc --yes
   uninstall personal --rc --yes
-Installed Personal RC9 only (x64, dedicated profile, enabled in Settings):
+Installed Personal RC9.1 only (x64, dedicated profile, enabled in Settings):
+  Append --instance primary or --instance secondary (default primary).
   start personal --headless
   status personal
   restart personal
@@ -178,19 +179,24 @@ func runLifecycle(args []string, stdout, stderr io.Writer, audit func(context.Co
 				fail(3, "not_implemented", "No installed runtime controller available.")
 				break
 			}
-			if len(rest) < 2 || rest[1] != "personal" || r.Command == "start" && (len(rest) != 3 || rest[2] != "--headless") || r.Command != "start" && len(rest) != 2 {
+			instance := "primary"
+			if n := len(rest); n >= 4 && rest[n-2] == "--instance" {
+				instance = rest[n-1]
+				rest = rest[:n-2]
+			}
+			if (instance != "primary" && instance != "secondary") || len(rest) < 2 || rest[1] != "personal" || r.Command == "start" && (len(rest) != 3 || rest[2] != "--headless") || r.Command != "start" && len(rest) != 2 {
 				fail(2, "invalid_usage", "Invalid Personal lifecycle command. Run siaas --help.")
 				break
 			}
-			status, exit := personal.Headless(r.Command)
+			status, exit := personal.HeadlessInstance(r.Command, instance)
 			r.Headless = status
 			switch exit {
 			case 0:
-				r.Message = "Personal headless runtime: " + status.State
+				r.Message = "Personal (" + instance + ") headless runtime: " + status.State
 			case 3:
 				fail(3, "unsupported_capability", "Personal headless requires Linux or Windows x64.")
 			case 4:
-				fail(4, "unverified_runtime", "Cannot verify the isolated Personal RC9 installation.")
+				fail(4, "unverified_runtime", "Cannot verify the isolated Personal RC9.1 installation.")
 			default:
 				if status.State == "disabled" {
 					fail(5, "server_disabled", "Enable the MCP server in Personal Settings first.")
