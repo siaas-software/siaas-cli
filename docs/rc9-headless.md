@@ -1,6 +1,6 @@
 # Personal RC9.1 installed controller
 
-Development contract for [issue #9](https://github.com/siaas-software/siaas-cli/issues/9). CLI 0.3.0 remains a proposed companion to Personal 1.1.0-rc.9.1. RC9 was never published. Keep the published 0.2.5 installation separate.
+Use the verified CLI 0.3.0 executable with Personal 1.1.0-rc.9.1. Check its explicit path and version before using the commands below. Generic installers select Latest. Keep 0.2.5 separate. See [version selection](releases/v0.3.0.md). Use one desktop window at a time. New consent requires an interactive destination and remains unverified on installed systems.
 
 Initialize the selected profile in its desktop first. MCP defaults to off. Settings alone controls the certificate, clients, grants and listener. Disable before editing the port, save while disabled, then enable and start separately. Close that desktop before taking headless ownership. Another slot can remain open.
 

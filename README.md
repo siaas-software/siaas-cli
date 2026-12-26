@@ -1,12 +1,22 @@
 # SIAAS CLI
 
-**Personal RC8 · isolated testing from source.** CLI 0.2.5 admits [exactly 1.1.0-rc.8](docs/rc8-compatibility.md) and preserves RC7.1, RC7.2 and RC7.2.1. CLI 0.2.4 cannot select RC8. Wait for verified publication of both products before testing RC8. Keep the older release directories intact.
+## CLI 0.3.0 for Personal 1.1.0-rc.9.1
+
+Use the verified binary for your OS and architecture from an authenticated kit or, once published, the exact v0.3.0 release. Check the publisher and match its filename, size and SHA-256 against cli-release-v1.txt and SHA256SUMS. Keep the executable separate and invoke it by explicit path. Confirm `--version` reports 0.3.0 before using lifecycle commands. Both bootstrap scripts follow Latest even when downloaded from a specific tag. CLI 0.2.5 cannot control RC9.1.
+
+Use synthetic data and a fresh profile. Only Ubuntu 22.04 x64 with sandbox supports CLI provisioning of the primary. Windows 11 x64 and all secondary installations require the direct Personal installer. Use one window at a time. Installed peer consent remains unverified. See [0.3.0 notes](docs/releases/v0.3.0.md) and [controller instructions](docs/rc9-headless.md).
+
+**Italiano.** Usa il binario 0.3.0 verificato per il tuo sistema e richiamalo con il percorso completo. Controlla la versione prima di procedere. Gli script generici seguono Latest. Solo Ubuntu 22.04 x64 con sandbox consente di installare la principale tramite CLI. Su Windows 11 x64 e per la secondaria usa l’installazione diretta. Usa dati di prova e una finestra alla volta. Il consenso tra installazioni resta da verificare.
+
+## Earlier RC8 instructions
+
+**Personal RC8 · isolated testing from source.** CLI 0.2.5 admits [exactly 1.1.0-rc.8](docs/rc8-compatibility.md) and preserves RC7.1, RC7.2 and RC7.2.1. CLI 0.2.4 cannot select RC8. Keep the older release directories intact.
 
 Personal supports fresh managed installations on Windows x64 (PowerShell) and Ubuntu 22.04 x64 glibc (Bash) with a working Chromium sandbox. The CLI installs Personal only on that Ubuntu target. On Windows it can verify manifests only. Manifest verification does not qualify the desktop host. Ubuntu 24.04, other Linux distributions, macOS, Arm64 and standalone Personal packages are excluded.
 
 The installer must create `.siaas-personal-1.1.0-rc.8` under your home directory. Keep all earlier profiles separate. Do not copy, link, import or migrate them, override paths or update in place. If CLI setup stops, preserve the directory, registration, locks and logs for manual review. Do not retry through the CLI or use channel uninstall. Only the matching direct RC8 installer can resume its own verified attempt. Back up profiles and linked folders separately with all instances closed.
 
-**Personal RC8 · prove isolate dai sorgenti.** La CLI 0.2.5 supporta [la versione esatta 1.1.0-rc.8](docs/rc8-compatibility.md) e mantiene il supporto per RC7.1, RC7.2 e RC7.2.1. La CLI 0.2.4 non può selezionare RC8. Attendere la pubblicazione verificata di entrambi i prodotti prima delle prove. Conservare le directory delle versioni precedenti.
+**Personal RC8 · prove isolate dai sorgenti.** La CLI 0.2.5 supporta [la versione esatta 1.1.0-rc.8](docs/rc8-compatibility.md) e mantiene il supporto per RC7.1, RC7.2 e RC7.2.1. La CLI 0.2.4 non può selezionare RC8. Conservare le directory delle versioni precedenti.
 
 Personal consente nuove installazioni gestite su Windows x64 (PowerShell) e Ubuntu 22.04 x64 glibc (Bash) con sandbox Chromium funzionante. La CLI installa Personal solo su tale ambiente Ubuntu. Su Windows verifica soltanto i manifest. La verifica dei manifest non qualifica il desktop. Sono esclusi Ubuntu 24.04, le altre distribuzioni Linux, macOS, Arm64 e i pacchetti Personal autonomi.
 
@@ -32,11 +42,11 @@ Builds from this revision include both texts in `siaas --help` and
 Keep the applicable notices with redistributed copies. The published v0.2.1 and v0.2.2
 assets and their checksums remain unchanged.
 
-## 1. Installation
+## 1. Latest bootstrap and historical 0.2.5 examples
 
 No administrator privileges or Node.js, npm, Electron, Docker, Ollama or Go installation is required to run the CLI.
 
-The following 0.2.5 bootstrap links apply only after v0.2.5 has been officially published, verified and designated Latest. Until then use the existing official stable CLI release.
+These historical examples assume Latest is 0.2.5. For RC9.1 follow the version-specific binary instructions above.
 
 ### Windows (PowerShell)
 
@@ -157,7 +167,7 @@ Mutating Personal commands verify the official first-party capability and
 require `--yes` on supported Linux x64 targets. Unsupported legacy releases or
 platforms return exit **3** (`unsupported_capability`); invalid options return
 **2**. `--yes` never bypasses verification. `--purge` is explicitly rejected.
-The [RC9.1 controller contract](docs/rc9-headless.md) describes the four local commands in the 0.3.0 development branch. They require a separate, verified RC9.1 installation. Select a second installation with `--instance secondary`. Published CLI 0.2.5 does not provide these controls.
+The [RC9.1 controller contract](docs/rc9-headless.md) describes the four local commands in the 0.3.0 series. They require a separate, verified RC9.1 installation. Select a second installation with `--instance secondary`. Published CLI 0.2.5 does not provide these controls.
 
 Other commands remain reserved or require additional options:
 
@@ -215,7 +225,7 @@ go test -count=1 -timeout=8m ./...
 go vet ./...
 bash -n install.sh
 go run ./tools/build
-./dist/siaas-cli_0.2.5_linux_amd64 --version --json
+./dist/siaas-cli_0.3.0_linux_amd64 --version --json
 ```
 
 Select the filename matching the build host. On Windows PowerShell:
@@ -228,7 +238,7 @@ $env:GOTELEMETRY='off'
 go test -count=1 -timeout=8m ./...
 go vet ./...
 go run ./tools/build
-.\dist\siaas-cli_0.2.5_windows_amd64.exe --version --json
+.\dist\siaas-cli_0.3.0_windows_amd64.exe --version --json
 ```
 
 Tests use temporary directories, a built CLI executable and local release fixtures.
@@ -379,7 +389,7 @@ bash tools/prepare-release.sh dist/local-candidate
 This assembles all six target binaries, `SHA256SUMS`, `cli-release-v1.txt`, both
 bootstrap scripts, `RELEASE_NOTES.md`, `LICENSE`, `GO-LICENSE.txt` and `README.md`.
 The 13 checksums cover every other file in the 14-file directory. The local
-[0.2.5 release](docs/releases/v0.2.5.md) is unsigned; publication and final verification are separate gates. Historical native acceptance applies only to the
+[0.3.0 build](docs/releases/v0.3.0.md) is unsigned. Verify each asset independently. Historical native acceptance applies only to the
 tested revisions. The
 [security review](docs/security-review.md) records fixes, trust assumptions and
 remaining historical release gates. The current [public-security review](docs/public-release-security-review.md)
