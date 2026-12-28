@@ -22,8 +22,8 @@ func TestRC71LocalPair(t *testing.T) {
 		t.Fatal("expected absolute directory and full Personal commit")
 	}
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != 12 {
-		t.Fatalf("expected 12 artifacts: %v", err)
+	if err != nil {
+		t.Fatalf("cannot read artifacts: %v", err)
 	}
 	var version string
 	for _, entry := range entries {
@@ -40,6 +40,13 @@ func TestRC71LocalPair(t *testing.T) {
 	}
 	if version == "" {
 		t.Fatal("missing Personal source")
+	}
+	want := 12
+	if version == rc91Version {
+		want = 8
+	}
+	if len(entries) != want {
+		t.Fatalf("expected %d artifacts, got %d", want, len(entries))
 	}
 	c, content, releases := fixtures(t, version)
 	clear(content) // No fallback to synthetic assets or tag metadata.
@@ -62,6 +69,11 @@ func TestRC71LocalPair(t *testing.T) {
 	content[api+"/git/ref/tags/"+r.Tag] = []byte(fmt.Sprintf(`{"ref":"refs/tags/%s","object":{"type":"commit","sha":"%s"}}`, r.Tag, sha))
 	for _, platform := range []string{"linux", "win32"} {
 		report, err := c.Audit(context.Background(), Selection{version, "candidate", platform, "x64"})
+		if version == rc91Version && platform == "win32" {
+			assertCode(t, err, "unsupported_platform")
+			t.Log("RC9.1 Windows selection refused")
+			continue
+		}
 		if err != nil {
 			t.Fatal(platform, err)
 		}

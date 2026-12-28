@@ -80,6 +80,11 @@ func fixtures(t *testing.T, versions ...string) (*Client, map[string][]byte, []r
 				}
 			}
 			add("rc-manifests.json", encoded(all))
+			if v == rc91Version {
+				for _, name := range []string{"rc-manifests.tsv", "install-rc.sh", "RELEASE_NOTES.md", "READINESS.md"} {
+					add(name, []byte("fixture"))
+				}
+			}
 		}
 		var sums strings.Builder
 		for _, a := range r.Assets {
@@ -371,7 +376,7 @@ func checkFreshRuntime(t *testing.T, version string) {
 				t.Fatal(err)
 			}
 			for key, m := range manifests {
-				if key != "linux-x64" && key != "win32-x64" {
+				if key != "linux-x64" && (key != "win32-x64" || version == rc91Version) {
 					delete(manifests, key)
 					continue
 				}
@@ -387,6 +392,11 @@ func checkFreshRuntime(t *testing.T, version string) {
 				manifests[key] = m
 			}
 			replaceAsset(content, r, "rc-manifests.json", encoded(manifests))
+			if version == rc91Version {
+				m := manifests["linux-x64"]
+				fields := []string{m.Platform, m.Arch, m.Version, m.Name, fmt.Sprint(m.Size), m.SHA256, m.URL, m.Runtime.Version, m.Runtime.Name, m.Runtime.SHA256, m.Runtime.URL}
+				replaceAsset(content, r, "rc-manifests.tsv", []byte(strings.Join(fields, "\t")+"\n"))
+			}
 			report, err := c.Audit(context.Background(), Selection{version, "candidate", "linux", "x64"})
 			if !tc.valid {
 				assertCode(t, err, "invalid_release")
@@ -399,15 +409,28 @@ func checkFreshRuntime(t *testing.T, version string) {
 				checkRC8Preflight(t, report)
 			}
 			win, err := c.Audit(context.Background(), Selection{version, "candidate", "win32", "x64"})
-			if err != nil || win.Compatible || win.RuntimeProvisioned || win.Blocker != "unsupported_capability" {
+			if version == rc91Version {
+				assertCode(t, err, "unsupported_platform")
+				_, err = c.Audit(context.Background(), Selection{"", "candidate", "win32", "x64"})
+				assertCode(t, err, "unsupported_platform")
+			} else if err != nil || win.Compatible || win.RuntimeProvisioned || win.Blocker != "unsupported_capability" {
 				t.Fatalf("expected read-only Windows audit: %+v %v", win, err)
 			}
 			for _, target := range []Selection{{version, "candidate", "linux", "arm64"}, {version, "candidate", "darwin", "x64"}, {version, "candidate", "win32", "arm64"}, {version, "candidate", "darwin", "arm64"}} {
 				_, err := c.Audit(context.Background(), target)
 				assertCode(t, err, "unsupported_platform")
 			}
+			missing := map[string]manifest{"linux-x64": manifests["linux-x64"]}
+			if version == rc91Version {
+				missing = map[string]manifest{}
+				tsv := content[releaseBase+"download/"+r.Tag+"/rc-manifests.tsv"]
+				replaceAsset(content, r, "rc-manifests.tsv", append([]byte("win32\t"), tsv...))
+				_, err = c.Audit(context.Background(), Selection{version, "candidate", "linux", "x64"})
+				assertCode(t, err, "invalid_release")
+				replaceAsset(content, r, "rc-manifests.tsv", tsv)
+			}
 			for _, bad := range []map[string]manifest{
-				{"linux-x64": manifests["linux-x64"]},
+				missing,
 				{"linux-x64": manifests["linux-x64"], "win32-x64": manifests["win32-x64"], "darwin-x64": manifests["linux-x64"]},
 				{"linux-x64": manifests["linux-x64"], "win32-x64": manifests["linux-x64"]},
 			} {
