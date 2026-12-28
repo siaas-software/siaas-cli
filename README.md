@@ -2,11 +2,11 @@
 
 ## CLI 0.3.0 for Personal 1.1.0-rc.9.1
 
-Use the verified binary for your OS and architecture from an authenticated kit or, once published, the exact v0.3.0 release. Check the publisher and match its filename, size and SHA-256 against cli-release-v1.txt and SHA256SUMS. Keep the executable separate and invoke it by explicit path. Confirm `--version` reports 0.3.0 before using lifecycle commands. Both bootstrap scripts follow Latest even when downloaded from a specific tag. CLI 0.2.5 cannot control RC9.1.
+Only Ubuntu 22.04 x64 is in scope. After publication use siaas-cli_0.3.0_linux_amd64 from the exact v0.3.0 prerelease. Check the publisher and match its filename, size and SHA-256 against cli-release-v1.txt and SHA256SUMS. Keep the executable separate and invoke it by explicit path. Confirm `--version` reports 0.3.0 before using lifecycle commands. Both bootstrap scripts follow Latest even when downloaded from a specific tag. CLI 0.2.5 cannot control RC9.1.
 
-Use synthetic data and a fresh profile. Only Ubuntu 22.04 x64 with sandbox supports CLI provisioning of the primary. Windows 11 x64 and all secondary installations require the direct Personal installer. Use one window at a time. Installed peer consent remains unverified. See [0.3.0 notes](docs/releases/v0.3.0.md) and [controller instructions](docs/rc9-headless.md).
+Use synthetic data and a fresh profile. Only Ubuntu 22.04 x64 with sandbox supports CLI provisioning of the primary. Use the direct Ubuntu installer for a secondary. Windows is excluded from RC9.1 and stays on RC8. Use one window at a time. Installed peer consent remains unverified. See [0.3.0 notes](docs/releases/v0.3.0.md) and [controller instructions](docs/rc9-headless.md).
 
-**Italiano.** Usa il binario 0.3.0 verificato per il tuo sistema e richiamalo con il percorso completo. Controlla la versione prima di procedere. Gli script generici seguono Latest. Solo Ubuntu 22.04 x64 con sandbox consente di installare la principale tramite CLI. Su Windows 11 x64 e per la secondaria usa l’installazione diretta. Usa dati di prova e una finestra alla volta. Il consenso tra installazioni resta da verificare.
+**Italiano.** Usa il binario 0.3.0 verificato per Linux amd64 e richiamalo con il percorso completo. Controlla la versione prima di procedere. Gli script generici seguono Latest. Solo Ubuntu 22.04 x64 con sandbox consente di installare la principale tramite CLI. Su Ubuntu usa l’installazione diretta per la secondaria. Windows resta su RC8. Usa dati di prova e una finestra alla volta. Il consenso tra installazioni resta da verificare.
 
 ## Earlier RC8 instructions
 
