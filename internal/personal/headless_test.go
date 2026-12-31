@@ -83,11 +83,14 @@ func TestHeadlessIntegrity(t *testing.T) {
 			}
 		}
 		write(fmt.Sprintf("%x", sig.Sum(nil)))
-		if journalOK(home, root, "synthetic", d) != (phase == "done") || journalOK(home, root, "other", d) || journalOK(home, root, "synthetic", "other") {
+		if journalOK(home, root, "synthetic", d, rc95Version) {
+			t.Fatal("cross-release journal accepted")
+		}
+		if journalOK(home, root, "synthetic", d, rc91Version) != (phase == "done") || journalOK(home, root, "other", d, rc91Version) || journalOK(home, root, "synthetic", "other", rc91Version) {
 			t.Fatal("journal binding")
 		}
 		write("00")
-		if journalOK(home, root, "synthetic", d) {
+		if journalOK(home, root, "synthetic", d, rc91Version) {
 			t.Fatal("invalid mac")
 		}
 	}
@@ -95,13 +98,13 @@ func TestHeadlessIntegrity(t *testing.T) {
 
 func TestInstanceSelection(t *testing.T) {
 	home := t.TempDir()
-	a, e := instanceRoot(home, "primary")
-	b, err := instanceRoot(home, "secondary")
+	a, e := instanceRoot(home, "primary", rc91Version)
+	b, err := instanceRoot(home, "secondary", rc91Version)
 	if e != nil || err != nil || a == b || b != a+"-secondary" || filepath.Base(a) != ".siaas-personal-1.1.0-rc.9.1" {
 		t.Fatal("roots")
 	}
 	for _, bad := range []string{"", "other", "Secondary", "../profile", b, "primary/"} {
-		if _, e := instanceRoot(home, bad); e == nil {
+		if _, e := instanceRoot(home, bad, rc91Version); e == nil {
 			t.Fatal("unsafe selector")
 		}
 	}
@@ -116,5 +119,54 @@ func TestInstanceSelection(t *testing.T) {
 	}
 	if _, e := os.Lstat(a); !os.IsNotExist(e) {
 		t.Fatal("implicit provisioning")
+	}
+}
+
+func TestRC95VersionBoundSlots(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux only")
+	}
+	for _, instance := range []string{"primary", "secondary"} {
+		home := t.TempDir()
+		for _, version := range []string{rc95Version, rc91Version} {
+			root, e := instanceRoot(home, instance, version)
+			if e != nil || os.Mkdir(root, 0700) != nil {
+				t.Fatal("root")
+			}
+			if v, e := slotVersion(home, instance); e != nil || v != version {
+				t.Fatal("selection")
+			}
+			if _, e := candidateRootIn(home); e == nil {
+				t.Fatal("unsafe channel removal")
+			}
+			if _, e := installedInstance(home, instance); e == nil {
+				t.Fatal("partial root")
+			}
+			if e := os.Remove(root); e != nil {
+				t.Fatal(e)
+			}
+		}
+		a, _ := instanceRoot(home, instance, rc91Version)
+		b, _ := instanceRoot(home, instance, rc95Version)
+		if os.Mkdir(a, 0700) != nil || os.Mkdir(b, 0700) != nil {
+			t.Fatal("fixture")
+		}
+		if _, e := slotVersion(home, instance); e == nil {
+			t.Fatal("ambiguous roots")
+		}
+		if os.Remove(b) != nil || os.Symlink("missing", b) != nil {
+			t.Fatal("fixture")
+		}
+		if _, e := slotVersion(home, instance); e == nil {
+			t.Fatal("dangling link")
+		}
+	}
+	for _, v := range []string{"1.1.0-rc.9.4", "1.1.0-rc.9.6", rc95Version + "-secondary", "../profile"} {
+		if isolatedRelease(v) || linuxOnlyRelease(v) {
+			t.Fatal("unreviewed version")
+		}
+		if _, e := instanceRoot("", "primary", v); e == nil {
+			t.Fatal("unreviewed path")
+		}
 	}
 }

@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-const Version = "0.3.0"
+const Version = "0.3.1"
 
 //go:embed NOTICE.txt
 var runtimeNotice string
@@ -37,7 +37,7 @@ First-party Personal lifecycle (Linux x64, explicit consent):
   install personal --rc --yes
   update personal --rc --yes
   uninstall personal --rc --yes
-Installed Personal RC9.1 only (x64, dedicated profile, enabled in Settings):
+Installed Personal RC9.5 or RC9.1 (one release per slot) (x64, dedicated profile, enabled in Settings):
   Append --instance primary or --instance secondary (default primary).
   start personal --headless
   status personal
@@ -196,7 +196,7 @@ func runLifecycle(args []string, stdout, stderr io.Writer, audit func(context.Co
 			case 3:
 				fail(3, "unsupported_capability", "Personal headless requires Linux or Windows x64.")
 			case 4:
-				fail(4, "unverified_runtime", "Cannot verify the isolated Personal RC9.1 installation.")
+				fail(4, "unverified_runtime", "Cannot verify a unique, isolated Personal installation for this slot.")
 			default:
 				if status.State == "disabled" {
 					fail(5, "server_disabled", "Enable the MCP server in Personal Settings first.")
