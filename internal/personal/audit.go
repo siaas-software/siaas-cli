@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 )
 
-func rc91Unsupported() error {
-	return &Failure{"unsupported_platform", "Personal RC9.1 requires Ubuntu 22.04 x64. Windows users should stay on RC8. No changes were made."}
+func linuxOnlyUnsupported() error {
+	return &Failure{"unsupported_platform", "This Personal release requires Ubuntu 22.04 x64. Windows users should stay on RC8. No changes were made."}
 }
 
 type sourceIndex struct {
@@ -42,8 +42,8 @@ type manifest struct {
 // It does NOT choose an older version to hide incompatible latest metadata.
 func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 	// Refuse an explicit request before network access. Also check catalog selection below.
-	if s.Version == rc91Version && (s.Platform != "linux" || s.Arch != "x64") {
-		return nil, rc91Unsupported()
+	if linuxOnlyRelease(s.Version) && (s.Platform != "linux" || s.Arch != "x64") {
+		return nil, linuxOnlyUnsupported()
 	}
 	if (s.Platform != "linux" && s.Platform != "darwin" && s.Platform != "win32") || (s.Arch != "x64" && s.Arch != "arm64") {
 		return nil, fail("unsupported_platform")
@@ -56,8 +56,8 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 		return nil, err
 	}
 	version := r.Tag[1:]
-	if version == rc91Version && (s.Platform != "linux" || s.Arch != "x64") {
-		return nil, rc91Unsupported()
+	if linuxOnlyRelease(version) && (s.Platform != "linux" || s.Arch != "x64") {
+		return nil, linuxOnlyUnsupported()
 	}
 	if isolatedRelease(version) && (s.Arch != "x64" || (s.Platform != "linux" && s.Platform != "win32")) {
 		return nil, fail("unsupported_platform")
@@ -102,7 +102,7 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 		return c.bytes(ctx, a, limit)
 	}
 	prefix := "SIAAS-Personal-" + version
-	if version == rc91Version {
+	if linuxOnlyRelease(version) {
 		required := []string{prefix + "-source.zip", prefix + "-install.json", "rc-manifests.json", "rc-manifests.tsv", "install-rc.sh", "RELEASE_NOTES.md", "READINESS.md"}
 		if len(assets) != len(required)+1 || len(sums) != len(required) {
 			return nil, fail("invalid_release")
@@ -139,7 +139,7 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 			return nil, err
 		}
 		platforms, arches := []string{"linux", "win32", "darwin"}, []string{"x64", "arm64"}
-		if version == rc91Version {
+		if linuxOnlyRelease(version) {
 			platforms, arches = []string{"linux"}, []string{"x64"}
 		} else if isolatedRelease(version) {
 			platforms, arches = []string{"linux", "win32"}, []string{"x64"}
@@ -174,7 +174,7 @@ func (c *Client) Audit(ctx context.Context, s Selection) (*Report, error) {
 			}
 		}
 	}
-	if version == rc91Version {
+	if linuxOnlyRelease(version) {
 		// Bash consumes TSV. Reject any disagreement with the validated JSON.
 		tsv, err := load("rc-manifests.tsv", 65536)
 		if err != nil {

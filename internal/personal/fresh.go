@@ -18,13 +18,18 @@ const isolatedVersion = "1.1.0-rc.7.1"
 const rc72Version = "1.1.0-rc.7.2"
 const rc721Version = "1.1.0-rc.7.2.1"
 const rc8Version = "1.1.0-rc.8"
+const rc95Version = "1.1.0-rc.9.5"
 const rc91Version = "1.1.0-rc.9.1"
 const rc9Version = "1.1.0-rc.9"
 
 // Admission, reserved leaves and unversioned removal must agree even if
 // an interrupted attempt never wrote its ownership marker.
 func isolatedVersions() []string {
-	return []string{isolatedVersion, rc72Version, rc721Version, rc8Version, rc9Version, rc91Version}
+	return []string{isolatedVersion, rc72Version, rc721Version, rc8Version, rc9Version, rc91Version, rc95Version}
+}
+
+func linuxOnlyRelease(version string) bool {
+	return version == rc91Version || version == rc95Version
 }
 
 func isolatedRelease(version string) bool {
@@ -90,7 +95,7 @@ func verifyAccountHome(u *user.User) error {
 
 func candidateRootIn(home string) (string, error) {
 	// Uninstall has no version selector. Partial roots and dangling links count.
-	for _, version := range append(isolatedVersions(), rc91Version+"-secondary") {
+	for _, version := range append(isolatedVersions(), rc91Version+"-secondary", rc95Version+"-secondary") {
 		if _, err := os.Lstat(filepath.Join(home, ".siaas-personal-"+version)); !os.IsNotExist(err) {
 			return "", fmt.Errorf("ambiguous candidate uninstall; preserve all installations for manual recovery")
 		}
@@ -113,7 +118,7 @@ func ReleaseRoot(channel, version string) (string, error) {
 	if err != nil || channel != "candidate" || os.Getenv("HOME") != u.HomeDir || os.Getenv("SIAAS_INSTALL_DIR") != "" || os.Getenv("SIAAS_DATA_DIR") != "" {
 		return "", fmt.Errorf("isolated release requires the original user home without overrides")
 	}
-	if (version == rc8Version || version == rc9Version || version == rc91Version) && runtime.GOOS == "linux" {
+	if (version == rc8Version || version == rc9Version || linuxOnlyRelease(version)) && runtime.GOOS == "linux" {
 		if err := verifyAccountHome(u); err != nil {
 			return "", err
 		}

@@ -25,7 +25,7 @@ const windowsBinary = "48d1892809ac34d21aed7b21b3fbf6d6a4273b34a6637215e02f2d8fc
 
 var invalidInstall = errors.New("invalid installed runtime")
 
-type installedRuntime struct{ node, entry, dir, root, id string }
+type installedRuntime struct{ node, entry, dir, root, id, version string }
 type HeadlessStatus struct {
 	Protocol int    `json:"protocol"`
 	Version  string `json:"version"`
@@ -94,7 +94,7 @@ func metadata(home, path string, limit int64) []byte {
 
 // The direct installer retains an empty SQLite mutex after activation.
 // Authenticate the completed journal. The helper probes the actual lock.
-func journalOK(home, root, id, digest string) bool {
+func journalOK(home, root, id, digest, version string) bool {
 	key := metadata(home, filepath.Join(root, ".install-key"), 32)
 	var journal struct {
 		Data json.RawMessage
@@ -114,14 +114,17 @@ func journalOK(home, root, id, digest string) bool {
 		Phase, Receipt string
 		Proof          struct{ Root, ID, Version string }
 	}
-	return json.Unmarshal(journal.Data, &state) == nil && state.Schema == 1 && state.Phase == "done" && state.Receipt == digest && state.Proof.ID == id && state.Proof.Root == root && state.Proof.Version == rc91Version
+	return json.Unmarshal(journal.Data, &state) == nil && state.Schema == 1 && state.Phase == "done" && state.Receipt == digest && state.Proof.ID == id && state.Proof.Root == root && state.Proof.Version == version
 }
 func installed(home string) (*installedRuntime, error) {
 	return installedInstance(home, "primary")
 }
 
-func instanceRoot(home, instance string) (string, error) {
-	leaf := ".siaas-personal-" + rc91Version
+func instanceRoot(home, instance, version string) (string, error) {
+	if !linuxOnlyRelease(version) {
+		return "", invalidInstall
+	}
+	leaf := ".siaas-personal-" + version
 	switch instance {
 	case "primary":
 	case "secondary":
@@ -132,8 +135,36 @@ func instanceRoot(home, instance string) (string, error) {
 	return filepath.Join(home, leaf), nil
 }
 
+// An unversioned lifecycle command must never pick a winner between
+// installations. Even a dangling link or a partial root makes the slot busy.
+func slotVersion(home, instance string) (string, error) {
+	var selected string
+	for _, version := range []string{rc91Version, rc95Version} {
+		root, err := instanceRoot(home, instance, version)
+		if err != nil {
+			return "", err
+		}
+		info, err := os.Lstat(root)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil || !info.IsDir() || selected != "" || version == rc95Version && runtime.GOOS != "linux" {
+			return "", invalidInstall
+		}
+		selected = version
+	}
+	if selected == "" {
+		return "", invalidInstall
+	}
+	return selected, nil
+}
+
 func installedInstance(home, instance string) (*installedRuntime, error) {
-	root, err := instanceRoot(home, instance)
+	version, err := slotVersion(home, instance)
+	if err != nil {
+		return nil, err
+	}
+	root, err := instanceRoot(home, instance, version)
 	if err != nil {
 		return nil, err
 	}
@@ -155,24 +186,24 @@ func installedInstance(home, instance string) (*installedRuntime, error) {
 			Directory, Sha256 string
 		}
 	}
-	if json.Unmarshal(data, &item) != nil || item.Version != rc91Version || item.Tag != "v"+rc91Version || item.Previous != nil ||
-		item.Profile != filepath.Join(root, "profile") || item.Binding.Instance != instance || item.Binding.Root != root || item.Binding.Version != rc91Version ||
+	if json.Unmarshal(data, &item) != nil || item.Version != version || item.Tag != "v"+version || item.Previous != nil ||
+		item.Profile != filepath.Join(root, "profile") || item.Binding.Instance != instance || item.Binding.Root != root || item.Binding.Version != version ||
 		!regexp.MustCompile("^[a-f0-9-]{36}$").MatchString(item.Binding.ID) ||
-		!regexp.MustCompile(`^1\.1\.0-rc\.9\.1-[0-9]+$`).MatchString(item.Folder) || item.Headless.Version != 1 {
+		!regexp.MustCompile(`^`+regexp.QuoteMeta(version)+`-[0-9]+$`).MatchString(item.Folder) || item.Headless.Version != 1 {
 		return nil, invalidInstall
 	}
 	raw := metadata(home, filepath.Join(item.Profile, ".rc71-owner.json"), 65536)
 	var owner struct{ Root, Version, ID, Digest, Instance string }
 	digest := sha256.Sum256(data)
-	if json.Unmarshal(raw, &owner) != nil || owner.Instance != instance || owner.ID != item.Binding.ID || owner.Version != rc91Version || owner.Root != root || owner.Digest != hex.EncodeToString(digest[:]) {
+	if json.Unmarshal(raw, &owner) != nil || owner.Instance != instance || owner.ID != item.Binding.ID || owner.Version != version || owner.Root != root || owner.Digest != hex.EncodeToString(digest[:]) {
 		return nil, invalidInstall
 	}
 	if item.CLIManaged == 0 {
-		if !journalOK(home, root, owner.ID, owner.Digest) {
+		if !journalOK(home, root, owner.ID, owner.Digest, version) {
 			return nil, invalidInstall
 		}
 	} else {
-		if runtime.GOOS != "linux" || item.CLIManaged != 1 || item.InstanceProtocol != 1 || !hashRE.MatchString(item.Attempt) || verifyFresh(root, data, rc91Version) != nil {
+		if runtime.GOOS != "linux" || item.CLIManaged != 1 || item.InstanceProtocol != 1 || !hashRE.MatchString(item.Attempt) || verifyFresh(root, data, version) != nil {
 			return nil, invalidInstall
 		}
 		var cli struct {
@@ -198,7 +229,7 @@ func installedInstance(home, instance string) (*installedRuntime, error) {
 		!checkedDigest(home, node, 200<<20, pin) || !checkedDigest(home, entry, 16<<20, item.Headless.Sha256) {
 		return nil, invalidInstall
 	}
-	return &installedRuntime{node, entry, dir, root, item.Binding.ID}, nil
+	return &installedRuntime{node, entry, dir, root, item.Binding.ID, version}, nil
 }
 
 // Kill only a child we created before handoff. Never signal a recorded PID.
@@ -268,8 +299,8 @@ func Headless(verb string) (*HeadlessStatus, int) {
 	return HeadlessInstance(verb, "primary")
 }
 func HeadlessInstance(verb, instance string) (*HeadlessStatus, int) {
-	status := &HeadlessStatus{Protocol: 1, Version: rc91Version, State: "unavailable"}
-	if _, err := instanceRoot("", instance); err != nil {
+	status := &HeadlessStatus{Protocol: 1, Version: "", State: "unavailable"}
+	if _, err := instanceRoot("", instance, rc95Version); err != nil {
 		return status, 2
 	}
 	status.Instance = instance
@@ -284,6 +315,7 @@ func HeadlessInstance(verb, instance string) (*HeadlessStatus, int) {
 	if e != nil {
 		return status, 4
 	}
+	status.Version = v.version
 	status.State = v.invoke(verb)
 	if status.State == "unavailable" || verb == "stop" && status.State == "running" || (verb == "start" || verb == "restart") && status.State != "running" {
 		return status, 5

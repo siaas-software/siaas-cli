@@ -1,12 +1,14 @@
 # SIAAS CLI
 
-## CLI 0.3.0 for Personal 1.1.0-rc.9.1
+## CLI 0.3.1 for Personal 1.1.0-rc.9.5
 
-Only Ubuntu 22.04 x64 is in scope. After publication use siaas-cli_0.3.0_linux_amd64 from the exact v0.3.0 prerelease. Check the publisher and match its filename, size and SHA-256 against cli-release-v1.txt and SHA256SUMS. Keep the executable separate and invoke it by explicit path. Confirm `--version` reports 0.3.0 before using lifecycle commands. Both bootstrap scripts follow Latest even when downloaded from a specific tag. CLI 0.2.5 cannot control RC9.1.
+Only Ubuntu 22.04 x64 is in scope. After publication use siaas-cli_0.3.1_linux_amd64 from the exact v0.3.1 prerelease. Check the publisher and match its filename, size and SHA-256 against cli-release-v1.txt and SHA256SUMS. Keep the executable separate and invoke it by explicit path. Confirm `--version` reports 0.3.1 before using lifecycle commands. Both bootstrap scripts follow Latest even when downloaded from a specific tag. CLI 0.2.5 cannot control RC9.5.
 
-Use synthetic data and a fresh profile. Only Ubuntu 22.04 x64 with sandbox supports CLI provisioning of the primary. Use the direct Ubuntu installer for a secondary. Windows is excluded from RC9.1 and stays on RC8. Use one window at a time. Installed peer consent remains unverified. See [0.3.0 notes](docs/releases/v0.3.0.md) and [controller instructions](docs/rc9-headless.md).
+Use synthetic data and a fresh profile. Only Ubuntu 22.04 x64 with sandbox supports CLI provisioning of the primary. Use the direct Ubuntu installer for a secondary. Windows is excluded from RC9.5 and stays on RC8. Use one window at a time. Installed peer consent remains unverified. See [0.3.1 notes](docs/releases/v0.3.1.md) and [controller instructions](docs/rc9-headless.md).
 
-**Italiano.** Usa il binario 0.3.0 verificato per Linux amd64 e richiamalo con il percorso completo. Controlla la versione prima di procedere. Gli script generici seguono Latest. Solo Ubuntu 22.04 x64 con sandbox consente di installare la principale tramite CLI. Su Ubuntu usa l’installazione diretta per la secondaria. Windows resta su RC8. Usa dati di prova e una finestra alla volta. Il consenso tra installazioni resta da verificare.
+**Italiano.** Usa il binario 0.3.1 verificato per Linux amd64 e richiamalo con il percorso completo. Controlla la versione prima di procedere. Gli script generici seguono Latest. Solo Ubuntu 22.04 x64 con sandbox consente di installare la principale tramite CLI. Su Ubuntu usa l’installazione diretta per la secondaria. Windows resta su RC8. Usa dati di prova e una finestra alla volta. Il consenso tra installazioni resta da verificare.
+
+The existing verification and installation contract also accepts RC9.1. Unversioned headless commands require exactly one eligible installation per selected slot. Preserve ambiguous roots and use separate accounts.
 
 ## Earlier RC8 instructions
 
@@ -46,7 +48,7 @@ assets and their checksums remain unchanged.
 
 No administrator privileges or Node.js, npm, Electron, Docker, Ollama or Go installation is required to run the CLI.
 
-These historical examples assume Latest is 0.2.5. For RC9.1 follow the version-specific binary instructions above.
+These historical examples assume Latest is 0.2.5. For RC9.5 follow the version-specific binary instructions above.
 
 ### Windows (PowerShell)
 
@@ -167,7 +169,7 @@ Mutating Personal commands verify the official first-party capability and
 require `--yes` on supported Linux x64 targets. Unsupported legacy releases or
 platforms return exit **3** (`unsupported_capability`); invalid options return
 **2**. `--yes` never bypasses verification. `--purge` is explicitly rejected.
-The [RC9.1 controller contract](docs/rc9-headless.md) describes the four local commands in the 0.3.0 series. They require a separate, verified RC9.1 installation. Select a second installation with `--instance secondary`. Published CLI 0.2.5 does not provide these controls.
+The [RC9.5 controller contract](docs/rc9-headless.md) describes the four local commands in the 0.3.1 series. They require a unique, verified RC9.5 or RC9.1 installation in the selected slot. Select a second installation with `--instance secondary`. Published CLI 0.2.5 does not provide these controls.
 
 Other commands remain reserved or require additional options:
 
@@ -225,10 +227,10 @@ go test -count=1 -timeout=8m ./...
 go vet ./...
 bash -n install.sh
 go run ./tools/build
-./dist/siaas-cli_0.3.0_linux_amd64 --version --json
+./dist/siaas-cli_0.3.1_linux_amd64 --version --json
 ```
 
-Select the filename matching the build host. On Windows PowerShell:
+The following Windows build is a source-only developer example outside the CLI 0.3.1 distribution.
 
 ```powershell
 $env:GOTOOLCHAIN='local'
@@ -238,7 +240,7 @@ $env:GOTELEMETRY='off'
 go test -count=1 -timeout=8m ./...
 go vet ./...
 go run ./tools/build
-.\dist\siaas-cli_0.3.0_windows_amd64.exe --version --json
+.\dist\siaas-cli_0.3.1_windows_amd64.exe --version --json
 ```
 
 Tests use temporary directories, a built CLI executable and local release fixtures.
@@ -389,7 +391,7 @@ bash tools/prepare-release.sh dist/local-candidate
 This assembles all six target binaries, `SHA256SUMS`, `cli-release-v1.txt`, both
 bootstrap scripts, `RELEASE_NOTES.md`, `LICENSE`, `GO-LICENSE.txt` and `README.md`.
 The 13 checksums cover every other file in the 14-file directory. The local
-[0.3.0 build](docs/releases/v0.3.0.md) is unsigned. Verify each asset independently. Historical native acceptance applies only to the
+[0.3.1 build](docs/releases/v0.3.1.md) is unsigned. Verify each asset independently. Historical native acceptance applies only to the
 tested revisions. The
 [security review](docs/security-review.md) records fixes, trust assumptions and
 remaining historical release gates. The current [public-security review](docs/public-release-security-review.md)

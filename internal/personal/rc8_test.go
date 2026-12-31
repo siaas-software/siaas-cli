@@ -56,13 +56,13 @@ func TestRC8RootAndOverrides(t *testing.T) {
 
 // Exercise the post-audit preflight on an isolated directory without
 // pretending this machine is an eligible Ubuntu desktop.
-func checkRC8Preflight(t *testing.T, r *Report) {
+func checkIsolatedPreflight(t *testing.T, r *Report) {
 	t.Helper()
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := filepath.Join(home, ".siaas-personal-1.1.0-rc.8")
+	root := filepath.Join(home, ".siaas-personal-"+r.Version)
 	check := func(command string, report *Report) error { return checkFreshInstall(command, report, root, root) }
 	if err := check("install", r); err != nil {
 		t.Fatal(err)

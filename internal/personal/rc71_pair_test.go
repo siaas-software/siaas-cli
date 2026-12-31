@@ -42,7 +42,7 @@ func TestRC71LocalPair(t *testing.T) {
 		t.Fatal("missing Personal source")
 	}
 	want := 12
-	if version == rc91Version {
+	if linuxOnlyRelease(version) {
 		want = 8
 	}
 	if len(entries) != want {
@@ -69,9 +69,9 @@ func TestRC71LocalPair(t *testing.T) {
 	content[api+"/git/ref/tags/"+r.Tag] = []byte(fmt.Sprintf(`{"ref":"refs/tags/%s","object":{"type":"commit","sha":"%s"}}`, r.Tag, sha))
 	for _, platform := range []string{"linux", "win32"} {
 		report, err := c.Audit(context.Background(), Selection{version, "candidate", platform, "x64"})
-		if version == rc91Version && platform == "win32" {
+		if linuxOnlyRelease(version) && platform == "win32" {
 			assertCode(t, err, "unsupported_platform")
-			t.Log("RC9.1 Windows selection refused")
+			t.Log("Linux-only release refused Windows selection")
 			continue
 		}
 		if err != nil {
@@ -81,8 +81,8 @@ func TestRC71LocalPair(t *testing.T) {
 			!report.SourceVerified || report.Commit != sha || report.RuntimeProvisioned || report.Compatible != (platform == "linux") {
 			t.Fatalf("unexpected pairing on %s", platform)
 		}
-		if version == rc8Version && platform == "linux" {
-			checkRC8Preflight(t, report)
+		if (version == rc8Version || linuxOnlyRelease(version)) && platform == "linux" {
+			checkIsolatedPreflight(t, report)
 		}
 		t.Logf("%s x64: verified %s %s compatible=%v", platform, sha, report.SourceSHA256, report.Compatible)
 	}

@@ -80,7 +80,7 @@ func fixtures(t *testing.T, versions ...string) (*Client, map[string][]byte, []r
 				}
 			}
 			add("rc-manifests.json", encoded(all))
-			if v == rc91Version {
+			if linuxOnlyRelease(v) {
 				for _, name := range []string{"rc-manifests.tsv", "install-rc.sh", "RELEASE_NOTES.md", "READINESS.md"} {
 					add(name, []byte("fixture"))
 				}
@@ -333,7 +333,7 @@ func TestCancellationAndBounds(t *testing.T) {
 }
 
 func TestMaintenanceCandidateOrder(t *testing.T) {
-	versions := []string{"1.1.0-rc.7", "1.1.0-rc.7.0", "1.1.0-rc.7.1", rc72Version, rc721Version, "1.1.0-rc.7.10", "1.1.0-rc.8", rc9Version, rc91Version, "1.1.0"}
+	versions := []string{"1.1.0-rc.7", "1.1.0-rc.7.0", "1.1.0-rc.7.1", rc72Version, rc721Version, "1.1.0-rc.7.10", "1.1.0-rc.8", rc9Version, rc91Version, rc95Version, "1.1.0"}
 	for i, v := range versions {
 		if !validVersion(v) {
 			t.Fatalf("Valid candidate rejected: %s", v)
@@ -347,7 +347,7 @@ func TestMaintenanceCandidateOrder(t *testing.T) {
 }
 
 func TestFreshRuntimeAdmission(t *testing.T) {
-	for _, version := range []string{isolatedVersion, rc72Version, rc721Version, "1.1.0-rc.8", rc9Version, rc91Version} {
+	for _, version := range []string{isolatedVersion, rc72Version, rc721Version, "1.1.0-rc.8", rc9Version, rc91Version, rc95Version} {
 		t.Run(version, func(t *testing.T) { checkFreshRuntime(t, version) })
 	}
 }
@@ -376,7 +376,7 @@ func checkFreshRuntime(t *testing.T, version string) {
 				t.Fatal(err)
 			}
 			for key, m := range manifests {
-				if key != "linux-x64" && (key != "win32-x64" || version == rc91Version) {
+				if key != "linux-x64" && (key != "win32-x64" || linuxOnlyRelease(version)) {
 					delete(manifests, key)
 					continue
 				}
@@ -392,7 +392,7 @@ func checkFreshRuntime(t *testing.T, version string) {
 				manifests[key] = m
 			}
 			replaceAsset(content, r, "rc-manifests.json", encoded(manifests))
-			if version == rc91Version {
+			if linuxOnlyRelease(version) {
 				m := manifests["linux-x64"]
 				fields := []string{m.Platform, m.Arch, m.Version, m.Name, fmt.Sprint(m.Size), m.SHA256, m.URL, m.Runtime.Version, m.Runtime.Name, m.Runtime.SHA256, m.Runtime.URL}
 				replaceAsset(content, r, "rc-manifests.tsv", []byte(strings.Join(fields, "\t")+"\n"))
@@ -405,11 +405,11 @@ func checkFreshRuntime(t *testing.T, version string) {
 			if err != nil || !report.Compatible || report.RuntimeVersion != tc.node || report.RuntimeProvisioned {
 				t.Fatalf("runtime admission: %+v %v", report, err)
 			}
-			if version == rc8Version {
-				checkRC8Preflight(t, report)
+			if version == rc8Version || linuxOnlyRelease(version) {
+				checkIsolatedPreflight(t, report)
 			}
 			win, err := c.Audit(context.Background(), Selection{version, "candidate", "win32", "x64"})
-			if version == rc91Version {
+			if linuxOnlyRelease(version) {
 				assertCode(t, err, "unsupported_platform")
 				_, err = c.Audit(context.Background(), Selection{"", "candidate", "win32", "x64"})
 				assertCode(t, err, "unsupported_platform")
@@ -421,7 +421,7 @@ func checkFreshRuntime(t *testing.T, version string) {
 				assertCode(t, err, "unsupported_platform")
 			}
 			missing := map[string]manifest{"linux-x64": manifests["linux-x64"]}
-			if version == rc91Version {
+			if linuxOnlyRelease(version) {
 				missing = map[string]manifest{}
 				tsv := content[releaseBase+"download/"+r.Tag+"/rc-manifests.tsv"]
 				replaceAsset(content, r, "rc-manifests.tsv", append([]byte("win32\t"), tsv...))

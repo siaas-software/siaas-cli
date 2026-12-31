@@ -13,17 +13,17 @@ targets=linux/amd64,linux/arm64,darwin/amd64,darwin/arm64,windows/amd64,windows/
 installers=(install.sh install.ps1)
 identity=$(go run ./cmd/siaas --version)
 [[ "$identity" =~ ^siaas\ [0-9]+\.[0-9]+\.[0-9]+$ ]]
-if [[ "$identity" == "siaas 0.3.0" ]]; then
+if [[ "$identity" == "siaas 0.3.1" ]]; then
   targets=linux/amd64
   installers=()
 fi
 go run ./tools/build -targets "$targets" -out "$stage"
 read -r schema version < "$stage/cli-release-v1.txt"
 [[ "$identity" == "siaas $version" && "$schema" == siaas-cli-release-v1 && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-if [[ "$version" == 0.3.0 ]]; then
+if [[ "$version" == 0.3.1 ]]; then
   [[ "$targets" == linux/amd64 && ${#installers[@]} == 0 ]]
   [[ "$(wc -l < "$stage/cli-release-v1.txt")" == 2 ]]
-  grep -Eq '^linux amd64 siaas-cli_0\.3\.0_linux_amd64 [a-f0-9]{64} [1-9][0-9]*$' "$stage/cli-release-v1.txt"
+  grep -Eq '^linux amd64 siaas-cli_0\.3\.1_linux_amd64 [a-f0-9]{64} [1-9][0-9]*$' "$stage/cli-release-v1.txt"
 else
   cp -- "${installers[@]}" "$stage/"
 fi
